@@ -1,6 +1,7 @@
 """Store LinkedIn captures and maintain collection runs in PostgreSQL."""
 
 import os
+from pathlib import Path
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -14,13 +15,26 @@ from .metadata import classify_hiring_model, derive_metadata, posting_fields
 from .posting import classify_capture, posting_features, posting_window
 
 
+def environment_password(name="PGPASSWORD"):
+    """Read one runtime password source without including it in command arguments."""
+    path, value = os.environ.get(name + "_FILE"), os.environ.get(name)
+    if path and value:
+        raise ValueError(f"Set either {name} or {name}_FILE, not both.")
+    if path:
+        value = Path(path).read_text(encoding="utf-8").rstrip("\r\n")
+        if not value:
+            raise ValueError(f"{name}_FILE is empty.")
+    return value
+
+
 def connect():
-    # libpq reads PGPASSWORD from the runtime environment when supplied.
+    # Keep existing libpq environment behaviour and support mounted secret files.
     return psycopg.connect(
         host=os.environ.get("PGHOST", "localhost"),
         port=os.environ.get("PGPORT", "5432"),
         dbname=os.environ.get("PGDATABASE", "resume_db"),
         user=os.environ.get("PGUSER", "resume_user"),
+        password=environment_password(),
         autocommit=True,
         connect_timeout=5,
     )

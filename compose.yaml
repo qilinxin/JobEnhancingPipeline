@@ -1,0 +1,86 @@
+name: jobenhancingpipeline
+services:
+  db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: resume_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_admin_password
+    secrets:
+      - db_admin_password
+    ports:
+      - "127.0.0.1:${CONTAINER_DB_PORT:-55432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d resume_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+  migrate:
+    build: .
+    image: jobenhancingpipeline:local
+    command: ["python", "-m", "storage.migrate"]
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: resume_db
+      PGUSER: postgres
+      PGPASSWORD_FILE: /run/secrets/db_admin_password
+      APP_DB_USER: resume_app
+      APP_DB_PASSWORD_FILE: /run/secrets/db_app_password
+    secrets:
+      - db_admin_password
+      - db_app_password
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+  web:
+    user: "${LOCAL_UID:-10001}:${LOCAL_GID:-10001}"
+    build: .
+    image: jobenhancingpipeline:local
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: resume_db
+      PGUSER: resume_app
+      PGPASSWORD_FILE: /run/secrets/db_app_password
+      PUBLIC_ORIGINS: "http://127.0.0.1:${CONTAINER_WEB_PORT:-8768},http://localhost:${CONTAINER_WEB_PORT:-8768}"
+    secrets:
+      - db_app_password
+    ports:
+      - "127.0.0.1:${CONTAINER_WEB_PORT:-8768}:8765"
+    volumes:
+      - type: bind
+        source: ./local/generated_documents
+        target: /app/local/generated_documents
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/healthz', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+secrets:
+  db_admin_password:
+    file: ./local/container_secrets/db_admin_password
+  db_app_password:
+    file: ./local/container_secrets/db_app_password
+volumes:
+  postgres_data:

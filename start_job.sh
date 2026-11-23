@@ -2,6 +2,10 @@
 set -euo pipefail
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+if [[ "${1:-}" == "services" ]]; then
+  shift
+  exec bash deployment/local/compose.sh "$@"
+fi
 if [[ ! -x venv/bin/python ]]; then
   printf '%s\n' "The project virtual environment is missing. See docs/RUN_LINKEDIN_COLLECTION.md." >&2
   exit 1

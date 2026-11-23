@@ -23,6 +23,13 @@ The pipeline ends with document generation. Applying through a job site would
 be a separate workflow for opening the application form, uploading documents,
 answering questions and submitting the form.
 
+## Local containers
+
+Run `./start_job.sh services up` for an isolated web/database stack on ports 8768
+and 55432. Existing host services and schedules are unchanged. See
+[containers and cloud deployment](docs/CONTAINERS_AND_CLOUD.md) for dependencies,
+private secrets, migrations, backups, restore and the remaining AWS steps.
+
 ## Setup
 
 The project uses PostgreSQL 17 with these connection defaults: `PGHOST=localhost`, `PGPORT=5432`, `PGDATABASE=resume_db`, and `PGUSER=resume_user`. Set `PGPASSWORD` in the terminal environment if your PostgreSQL server requires a password.

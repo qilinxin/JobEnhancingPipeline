@@ -1,0 +1,156 @@
+# Local containers and cloud deployment
+
+## Current delivery
+
+The local web service and an independent PostgreSQL 17 database run through
+Docker Compose. A one-shot migration service initializes the schema and creates
+a non-superuser application login. The web service waits for a healthy database
+and successful migrations, then serves its own database-backed health endpoint.
+
+Use the project launcher so Compose receives the host UID/GID needed to read
+existing private document files. The application image defaults to UID 10001;
+local Compose uses the invoking user's UID/GID without making those files public.
+Run the local launcher as a regular user, not root.
+
+```sh
+./start_job.sh services up
+./start_job.sh services status
+./start_job.sh services logs web
+./start_job.sh services down
+```
+
+Open http://127.0.0.1:8768. The database is reachable only on the host loopback at
+127.0.0.1:55432. The existing host services at 8765 and 5432 are unaffected.
+Override ports with `CONTAINER_WEB_PORT` and `CONTAINER_DB_PORT` when necessary.
+`down` preserves the named database volume. Do not remove the volume to upgrade.
+A fresh container database starts empty; no existing host data is migrated
+implicitly. Document downloads become available after importing captures whose
+IDs correspond to files in `local/generated_documents/`.
+
+## Components and local dependencies
+
+- Web: `python -m web.app`; container-ready with configurable bind address and
+  explicit trusted public origins for the published port. `/healthz` verifies
+  database access and table permissions.
+- Database: PostgreSQL 17, named volume, admin credentials used only by database
+  initialization/migrations. The web role cannot create databases or roles and
+  cannot write the migration ledger. Table and sequence grants are restricted
+  to the current job/collection/filter tables, not future private applicant tables.
+- Collection: stays on the host with the signed-in Chrome profile and CDP 9222.
+  Saved browser filters and authentication are outside the image. Indeed can
+  still return 403; putting it in a container does not resolve access restrictions.
+- Company research/scoring: host Codex CLI and its existing authentication.
+  Prompts, rubric and evidence persistence remain in their existing modules.
+- Document generation: host Codex plus the bundled document runtime, Word
+  template and renderer. This image does not claim to provide those workers.
+- Applicant data: still in ignored `local/resume/`; it has not moved to the
+  database. Generated documents are mounted read-only into the web container.
+- Scheduling: unchanged in Codex. Starting Compose does not start a collection
+  run, call a model, submit applications or modify the current host database.
+
+## Credentials and image contents
+
+`services up` creates two random credential files in ignored
+`local/container_secrets/`, preserving existing files on repeated runs. The
+parent directory is owner-only (0700). Files are read-only (0444) so file-backed
+Compose secrets can be read by the non-root container UID; other host users
+cannot traverse the private parent directory. Each service receives only its
+required secret files. Values are not printed or passed as command arguments.
+Do not delete or regenerate credential files for an initialized database;
+password rotation requires updating the database login too.
+
+The Docker build context excludes `local/`, credentials, virtual environments,
+Git history, documents and image files. Dockerfile COPY statements allow only
+source/configuration directories. The web root filesystem is read-only, Linux
+capabilities are dropped, and published ports bind to loopback. The image pins
+Python package versions in `deployment/docker/requirements.lock`; refresh that
+file from a clean dependency resolution when deliberately upgrading. Base-image
+patch tags remain mutable; record immutable image digests before production.
+
+This remains a local single-user service without login authentication. Loopback
+publishing is intentional; do not expose it publicly before completing the cloud
+access-control work below. The source guidance currently includes applicant name
+and work-rights constants; separate those from the public runtime configuration
+before distributing a general-purpose hosted application.
+
+## Database initialization and upgrades
+
+`storage.migrate` supports a fresh database and snapshots of the current schema.
+It applies `schema.sql` only when the core tables do not exist, then installs the
+current title-filter, citizenship, display-deduplication and match-ledger rules.
+A checksum ledger prevents silently changing already applied migration files.
+Older database versions must first apply their documented legacy migrations.
+
+The migration service has admin credentials; the web service receives only its
+application credentials. Recreate/restart the migration service when adding an
+upgrade. Changing a migration that is already recorded will stop the upgrade;
+add a new file and register it in `storage/migrate.py` instead.
+
+## Backup and restore
+
+```sh
+# Back up the separate container database to ignored local/backups/.
+./start_job.sh services backup
+
+# Export the existing host database without changing it.
+pg_dump -h localhost -p 5432 -U resume_user -d resume_db \
+  -Fc --no-owner --no-privileges -f local/backups/host-resume-db.dump
+
+# Replace only the container database after taking an automatic safety backup.
+./start_job.sh services restore local/backups/host-resume-db.dump --replace
+```
+
+Use only trusted PostgreSQL archives. The restore operation stops the container
+web service, restores to the Compose `db` service, and reruns migration/permission
+setup before starting the web service. It never targets host PostgreSQL. If a
+restore fails, the safety backup remains in `local/backups/`; restore that file
+with the same command to recover. Back up `local/` separately because database
+archives do not contain document files, applicant templates or browser sessions.
+
+## Host workers with the container database
+
+After importing a host snapshot, a manually invoked host pipeline can use the
+container database while retaining host browser/Codex/rendering dependencies:
+
+```sh
+PGHOST=127.0.0.1 PGPORT=55432 PGDATABASE=resume_db PGUSER=resume_app \
+PGPASSWORD_FILE="$PWD/local/container_secrets/db_app_password" \
+./start_job.sh --source linkedin --source seek --min-score 75
+```
+
+This is opt-in. Existing schedules keep their current database and prompts.
+
+## AWS work remaining
+
+1. Validate this local deployment and backup/restore process against a copy of
+   representative data. Decide the initial cloud scope and estimate its cost.
+2. Replace local-only HTTP serving with a production serving/access strategy;
+   add authentication, authorization, HTTPS, trusted origins and restricted ingress.
+3. Parameterize private applicant facts and decide whether to store versioned
+   master/profile content in PostgreSQL. Define retention and access separately.
+4. Provision private database/storage, runtime secrets and least-privilege IAM;
+   migrate a backed-up copy and verify document storage and download permissions.
+5. Deploy web separately from job workers, with health checks, structured logs,
+   metrics, alerts and a tested rollback. Do not assume browser sessions or local
+   Codex authentication can be copied into a cloud image unchanged.
+6. Move workers incrementally, preserving run locks, retries and completed
+   results; establish CI/CD and approved scheduling for the chosen cloud runtime.
+
+No AWS resources are created by this setup. No cloud completion is claimed.
+
+References: [Compose startup ordering](https://docs.docker.com/compose/how-tos/startup-order/),
+[official PostgreSQL image](https://hub.docker.com/_/postgres).
+
+## Verification
+
+Run `python3 deployment/local/smoke.py` against the running stack. It creates and
+removes its own synthetic capture, checks form actions through the published
+port, rejects an untrusted origin, checks application permissions and document
+readability, restarts the database and verifies persistence. On a database
+containing only that synthetic capture it also exercises backup/restore; it
+skips the replacement test if other captures exist. This test never targets
+the host database or calls Codex or a job board.
+
+The initial setup was verified with Docker Engine 29.9.3 and Compose 5.7.0,
+including a fresh schema, repeat migration runs, backup/restore, private
+document access under the local UID, and the existing 24 Python tests.

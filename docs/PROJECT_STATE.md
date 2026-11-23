@@ -65,3 +65,12 @@ Save LinkedIn and other personal post drafts outside this repository in the
 existing desktop `summer` directory (`~/Desktop/summer`; on this machine,
 `/Users/qilinxin0421/Desktop/summer`). Do not commit or push draft content.
 This location applies to future posts unless the user specifies another destination.
+
+## Local container deployment
+
+`Dockerfile`, `compose.yaml` and `deployment/local/` provide an isolated web and
+PostgreSQL stack. Use `./start_job.sh services up`; the container web/database
+ports default to 8768/55432. Source migrations run through `storage/migrate.py`.
+The container database is separate from the current host database. Browser,
+Codex workers, document rendering and schedules remain on the host. See
+`docs/CONTAINERS_AND_CLOUD.md` for private inputs, backups, restore and AWS work.

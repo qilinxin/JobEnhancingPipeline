@@ -1,6 +1,7 @@
 """Serve a read-only view of the local PostgreSQL job captures."""
 
 import argparse
+import os
 import re
 from datetime import date, datetime, time, timedelta
 from html import escape, unescape
@@ -29,6 +30,17 @@ DOCUMENTS = {"resume": "Resume", "cover-letter": "Cover letter"}
 
 def html(value):
     return escape(str(value)) if value is not None else ""
+
+
+def public_origins(port, configured):
+    origins = {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
+    for origin in configured:
+        origin = origin.strip().rstrip("/")
+        parts = urlsplit(origin)
+        if parts.scheme not in {"http", "https"} or not parts.hostname or parts.username or parts.password or parts.path or parts.query or parts.fragment:
+            raise ValueError("Public origins must be HTTP(S) origins without paths or credentials.")
+        origins.add(origin)
+    return origins
 
 
 def local_time(value):
@@ -371,6 +383,11 @@ class JobsHandler(BaseHTTPRequestHandler):
             return
         capture = CAPTURE_PATH.fullmatch(target.path)
         try:
+            if target.path == "/healthz":
+                with connect() as conn:
+                    conn.execute("SELECT id FROM public.linkedin_jobs LIMIT 0")
+                self.respond(HTTPStatus.OK, '{"status":"ok"}', "application/json; charset=utf-8")
+                return
             if target.path == "/":
                 query = parse_qs(target.query)
                 keyword = query.get("q", [""])[0].strip()
@@ -455,7 +472,7 @@ class JobsHandler(BaseHTTPRequestHandler):
             self.respond(HTTPStatus.NOT_FOUND, layout("Page not found", "<h1>Page not found</h1>"))
             return
         port = self.server.server_port
-        if self.headers.get("Origin") not in {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}:
+        if self.headers.get("Origin") not in getattr(self.server, "public_origins", public_origins(port, [])):
             self.respond(HTTPStatus.FORBIDDEN, layout("Request rejected", "<h1>Open Job Library to make changes.</h1>"))
             return
         try:
@@ -520,9 +537,14 @@ class LocalJobsServer(ThreadingHTTPServer):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--host", default="127.0.0.1", help="Bind address; containers use 0.0.0.0.")
+    parser.add_argument("--public-origin", action="append", default=None, help="Additional trusted browser origin for a published port or reverse proxy.")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
-    with LocalJobsServer(("127.0.0.1", args.port), JobsHandler) as server:
+    configured = args.public_origin if args.public_origin is not None else [value for value in os.environ.get("PUBLIC_ORIGINS", "").split(",") if value.strip()]
+    origins = public_origins(args.port, configured)
+    with LocalJobsServer((args.host, args.port), JobsHandler) as server:
+        server.public_origins = origins
         print(f"Job Library http://127.0.0.1:{server.server_port}", flush=True)
         try:
             server.serve_forever()
