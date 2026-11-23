@@ -5,8 +5,6 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 python="venv/bin/python"
 cdp_url="http://127.0.0.1:9222"
 chrome_profile="${LINKEDIN_CHROME_PROFILE:-$HOME/Library/Application Support/Chrome-LinkedIn-Debug}"
-pg_host="${PGHOST:-localhost}"
-pg_port="${PGPORT:-5432}"
 
 fail() {
   printf '%s\n' "$*" >&2
@@ -14,6 +12,8 @@ fail() {
 }
 
 [[ -x "$python" ]] || fail "The project virtual environment is missing. See docs/RUN_LINKEDIN_COLLECTION.md."
+pg_host="$("$python" -c 'from storage.postgres import database_options; print(database_options()["host"])')"
+pg_port="$("$python" -c 'from storage.postgres import database_options; print(database_options()["port"])')"
 
 browser_only=false
 source=linkedin
@@ -92,6 +92,7 @@ if ! postgres_ready; then
     localhost|127.0.0.1|::1) ;;
     *) fail "PostgreSQL at $pg_host:$pg_port is unavailable. Start it on its host and try again." ;;
   esac
+  [[ "$pg_port" == "5432" ]] || fail "Configured PostgreSQL at $pg_host:$pg_port is unavailable. Start the container database with ./start_job.sh services up. Repository connections use local/database.json when present."
   command -v brew >/dev/null || fail "Homebrew is required to start the local PostgreSQL service."
   brew services start postgresql@17
   wait_for "PostgreSQL at $pg_host:$pg_port" postgres_ready

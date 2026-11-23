@@ -198,3 +198,12 @@ A date run recalculates eligible scores from the evidence ledger. Screening zero
 company/title filters and duplicates remain excluded. Existing generated documents
 are preserved. Changes to verified experience require a new score run; use
 `--run-id <id> --rescore` (optionally `--capture-id <id>`) after updating the master.
+
+## Local database selection
+
+An explicitly verified host migration now selects the container database through
+ignored `local/database.json` on this machine. Newly started project entry points
+use it unless their database environment is explicitly overridden. The original
+host database and private migration reports remain available for recovery.
+See [the migration runbook](docs/CONTAINERS_AND_CLOUD.md) and
+[Codex worker integration options](docs/CODEX_WORKERS.md).

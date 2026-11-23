@@ -1,6 +1,7 @@
 """Store LinkedIn captures and maintain collection runs in PostgreSQL."""
 
 import os
+import json
 from pathlib import Path
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -27,17 +28,29 @@ def environment_password(name="PGPASSWORD"):
     return value
 
 
+def database_options(profile_path=None):
+    """Use an ignored local deployment profile; explicit environment wins."""
+    profile_path = Path(profile_path) if profile_path is not None else Path(__file__).resolve().parents[1] / "local/database.json"
+    profile = json.loads(profile_path.read_text(encoding="utf-8")) if profile_path.is_file() else {}
+    defaults = {"host": "localhost", "port": "5432", "dbname": "resume_db", "user": "resume_user"}
+    variables = {"host": "PGHOST", "port": "PGPORT", "dbname": "PGDATABASE", "user": "PGUSER"}
+    options = {key: os.environ.get(variables[key], profile.get(key, value)) for key, value in defaults.items()}
+    if os.environ.get("PGPASSWORD") is not None or os.environ.get("PGPASSWORD_FILE"):
+        options["password"] = environment_password()
+    elif profile.get("password_file") and all(str(options[key]) == str(profile.get(key, value)) for key, value in defaults.items()):
+        password_path = Path(profile["password_file"])
+        if not password_path.is_absolute():
+            password_path = profile_path.parents[1] / password_path
+        options["password"] = password_path.read_text(encoding="utf-8").rstrip("\r\n")
+        if not options["password"]:
+            raise ValueError("The database profile password file is empty.")
+    else:
+        options["password"] = None
+    return options
+
+
 def connect():
-    # Keep existing libpq environment behaviour and support mounted secret files.
-    return psycopg.connect(
-        host=os.environ.get("PGHOST", "localhost"),
-        port=os.environ.get("PGPORT", "5432"),
-        dbname=os.environ.get("PGDATABASE", "resume_db"),
-        user=os.environ.get("PGUSER", "resume_user"),
-        password=environment_password(),
-        autocommit=True,
-        connect_timeout=5,
-    )
+    return psycopg.connect(**database_options(), autocommit=True, connect_timeout=5)
 
 
 def search_url_without_selection(url):

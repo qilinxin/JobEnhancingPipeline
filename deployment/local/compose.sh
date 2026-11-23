@@ -27,13 +27,20 @@ case "${1:-help}" in
   logs) compose logs --tail 100 "${@:2}" ;;
   backup) backup "${2:-}" ;;
   restore)
-    [[ $# == 3 && "$3" == "--replace" && -f "$2" ]] || {
-      printf '%s\n' "Usage: ./start_job.sh services restore <dump-file> --replace" >&2; exit 1;
+    [[ ( $# == 3 || ( $# == 4 && "$4" == "--adopt-current-schema" ) ) && "$3" == "--replace" && -f "$2" ]] || {
+      printf '%s\n' "Usage: ./start_job.sh services restore <dump-file> --replace [--adopt-current-schema]" >&2; exit 1;
     }
     prepare
     backup "local/backups/before-container-restore-$(date +%Y%m%d-%H%M%S).dump"
     compose stop web
+    # Recreate the target so objects absent from the archive cannot retain stale
+    # migration history. No --force: unexpected active clients stop the restore.
+    compose exec -T db dropdb -U postgres resume_db
+    compose exec -T db createdb -U postgres resume_db
     compose exec -T db pg_restore -U postgres -d resume_db --clean --if-exists --no-owner --no-privileges < "$2"
+    if [[ "${4:-}" == "--adopt-current-schema" ]]; then
+      compose run --rm -T migrate python -m storage.migrate --adopt-current-schema
+    fi
     compose up -d --wait
     ;;
   help|--help|-h)

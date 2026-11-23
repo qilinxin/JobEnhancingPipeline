@@ -1,11 +1,12 @@
 """Verify secret-file loading and trusted published origins."""
 import os
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from storage.postgres import environment_password
+from storage.postgres import environment_password, database_options
 from web.app import public_origins
 from storage.migrate import main as migrate, migration_body
 
@@ -46,7 +47,7 @@ class ContainerSettingsTests(unittest.TestCase):
     def test_migrations_require_explicit_configuration_before_connecting(self):
         with patch.dict(os.environ, {}, clear=True), patch("storage.migrate.connect") as connect:
             with self.assertRaises(RuntimeError):
-                migrate()
+                migrate([])
             connect.assert_not_called()
 
     def test_outer_sql_transaction_preserves_function_blocks(self):
@@ -55,3 +56,21 @@ class ContainerSettingsTests(unittest.TestCase):
         self.assertNotIn("migration\nBEGIN;", result)
         self.assertIn("$$ BEGIN RETURN; END; $$;", result)
         self.assertFalse(result.rstrip().endswith("COMMIT;"))
+
+    def test_local_profile_and_explicit_connection_overrides(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "local").mkdir()
+            (root / "local/password").write_text("test-profile-secret\n")
+            profile = root / "local/database.json"
+            profile.write_text(json.dumps({"host":"127.0.0.1","port":"55432","dbname":"resume_db","user":"resume_app","password_file":"local/password"}))
+            with patch.dict(os.environ, {}, clear=True):
+                options = database_options(profile)
+                self.assertEqual(options["port"], "55432")
+                self.assertEqual(options["password"], "test-profile-secret")
+            with patch.dict(os.environ, {"PGPORT":"5432"}, clear=True):
+                options = database_options(profile)
+                self.assertEqual(options["port"], "5432")
+                self.assertIsNone(options["password"])
+            with patch.dict(os.environ, {"PGPORT":"5432","PGPASSWORD":"explicit-test-secret"}, clear=True):
+                self.assertEqual(database_options(profile)["password"], "explicit-test-secret")

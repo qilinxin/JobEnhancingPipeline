@@ -24,7 +24,8 @@ Open http://127.0.0.1:8768. The database is reachable only on the host loopback 
 Override ports with `CONTAINER_WEB_PORT` and `CONTAINER_DB_PORT` when necessary.
 `down` preserves the named database volume. Do not remove the volume to upgrade.
 A fresh container database starts empty; no existing host data is migrated
-implicitly. Document downloads become available after importing captures whose
+implicitly. On this machine, an explicitly verified host migration has now
+selected the container database using ignored `local/database.json`. Document downloads become available after importing captures whose
 IDs correspond to files in `local/generated_documents/`.
 
 ## Components and local dependencies
@@ -97,11 +98,13 @@ pg_dump -h localhost -p 5432 -U resume_user -d resume_db \
   -Fc --no-owner --no-privileges -f local/backups/host-resume-db.dump
 
 # Replace only the container database after taking an automatic safety backup.
-./start_job.sh services restore local/backups/host-resume-db.dump --replace
+./start_job.sh services restore local/backups/host-resume-db.dump --replace --adopt-current-schema
 ```
 
-Use only trusted PostgreSQL archives. The restore operation stops the container
-web service, restores to the Compose `db` service, and reruns migration/permission
+Use only trusted PostgreSQL archives. The host-archive command above is for the
+initial cutover only; never replace newer container work with the frozen host
+copy. Use normal restore without adoption for container-generated archives. The restore operation stops the container
+web service, recreates only the Compose `db` database and restores its archive, and reruns migration/permission
 setup before starting the web service. It never targets host PostgreSQL. If a
 restore fails, the safety backup remains in `local/backups/`; restore that file
 with the same command to recover. Back up `local/` separately because database
@@ -118,7 +121,9 @@ PGPASSWORD_FILE="$PWD/local/container_secrets/db_app_password" \
 ./start_job.sh --source linkedin --source seek --min-score 75
 ```
 
-This is opt-in. Existing schedules keep their current database and prompts.
+The explicit environment form is optional after the local profile is selected.
+Existing schedule times and prompts are unchanged; project connections follow
+the profile unless the caller explicitly overrides its database settings.
 
 ## AWS work remaining
 
@@ -154,3 +159,36 @@ the host database or calls Codex or a job board.
 The initial setup was verified with Docker Engine 29.9.3 and Compose 5.7.0,
 including a fresh schema, repeat migration runs, backup/restore, private
 document access under the local UID, and the existing 24 Python tests.
+
+## Verified host migration and local default
+
+Inspect with `venv/bin/python deployment/local/migrate_host.py`. For the initial
+cutover, stop native web/pipeline writers and use
+`venv/bin/python deployment/local/migrate_host.py --execute --replace-target`.
+The script backs up the host, restores only Compose, compares every source table
+using canonical JSONB row hashes with C collation and compares identity sequences,
+checks the host has not changed, then writes ignored `local/database.json`. It
+refuses to overwrite an existing deployment profile to avoid replacing newer
+container data with a stale host copy.
+
+Current host archives already include the screening/deduplication functions. The
+explicit `--adopt-current-schema` restore option verifies their exact bodies,
+required columns and enabled triggers before recording migration baselines,
+without rerunning data backfills. Standard container archives use normal restore.
+Restore recreates only the container database after its safety backup so an old
+archive cannot accidentally inherit migration history from the replaced target.
+
+Project connections use environment variables first, then the local profile, then
+legacy defaults. When an explicit host/port/account differs from the profile, its
+saved password is not reused; supply matching credentials explicitly if needed.
+Docker containers have explicit service settings and do not mount this profile.
+Host workers and newly started native web processes use it automatically. Restart
+older native processes after cutover. The collector launcher checks the effective
+profile port and does not try to start host PostgreSQL to repair a stopped
+container database. Start Docker/Compose before running the pipeline.
+
+The original host database is retained for recovery. Treat it as a frozen backup,
+not a second writable source. To roll back immediately, stop writers and remove
+the local profile, then restart native processes; after new container writes,
+export/restore those newer results before changing the primary connection.
+See `docs/CODEX_WORKERS.md` for future container CLI/API integration choices.

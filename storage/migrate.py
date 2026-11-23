@@ -1,5 +1,6 @@
 """Initialize or migrate the current schema and provision a limited app login."""
 import hashlib
+import argparse
 import os
 from pathlib import Path
 import re
@@ -36,7 +37,35 @@ def apply(conn, filename):
     print(f"Applied {filename}", flush=True)
 
 
-def main():
+def adopt_current_schema(conn):
+    """Record an exact already-installed schema without rerunning data backfills."""
+    if conn.execute("SELECT count(*) FROM public.job_schema_migrations").fetchone()[0]:
+        raise RuntimeError("Schema adoption requires an archive without a migration ledger. Use normal restore for container archives.")
+    required = {"citizenship_pr_required", "display_identity", "display_duplicate_of", "match_breakdown"}
+    columns = {row[0] for row in conn.execute("SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='linkedin_job_captures'")}
+    if not required <= columns or conn.execute("SELECT to_regclass('public.linkedin_title_blacklist')").fetchone()[0] is None:
+        raise RuntimeError("The imported schema is not the complete current schema.")
+    expected_triggers = {"enforce_citizenship_pr_score", "suppress_display_duplicate", "invalidate_match_breakdown"}
+    triggers = {row[0] for row in conn.execute("SELECT tgname FROM pg_trigger WHERE tgrelid='public.linkedin_job_captures'::regclass AND NOT tgisinternal AND tgenabled='O'")}
+    if not expected_triggers <= triggers:
+        raise RuntimeError("Current screening and invalidation triggers are required for adoption.")
+    for filename in MIGRATIONS:
+        text = (ROOT / filename).read_text(encoding="utf-8")
+        for name, body in re.findall(r"CREATE OR REPLACE FUNCTION public\.(\w+)\(.*?\).*?AS\s*\$\$(.*?)\$\$;", text, re.S | re.I):
+            installed = conn.execute("SELECT prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname=%s", (name,)).fetchall()
+            if len(installed) != 1 or installed[0][0].strip() != body.strip():
+                raise RuntimeError(f"Installed function does not match the current migration: {name}")
+    with conn.transaction():
+        for filename in MIGRATIONS:
+            digest = hashlib.sha256((ROOT / filename).read_bytes()).hexdigest()
+            conn.execute("INSERT INTO public.job_schema_migrations(version,checksum) VALUES (%s,%s)", (filename, digest))
+    print("Adopted the verified current schema without rewriting imported rows.", flush=True)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--adopt-current-schema", action="store_true", help="Verify and baseline a current host archive without rewriting its rows.")
+    args = parser.parse_args(argv)
     username = os.environ.get("APP_DB_USER", "resume_app")
     password = environment_password("APP_DB_PASSWORD")
     if not password or not os.environ.get("PGHOST"):
@@ -52,6 +81,8 @@ def main():
         columns = {row[0] for row in conn.execute("SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='linkedin_job_captures'")}
         if not required <= columns:
             raise RuntimeError("Legacy schema detected. Apply the README legacy migrations before using this runner.")
+        if args.adopt_current_schema:
+            adopt_current_schema(conn)
         for filename in MIGRATIONS:
             apply(conn, filename)
         if username == conn.execute("SELECT current_user").fetchone()[0] or username == "postgres":

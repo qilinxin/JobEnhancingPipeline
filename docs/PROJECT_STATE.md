@@ -74,3 +74,13 @@ ports default to 8768/55432. Source migrations run through `storage/migrate.py`.
 The container database is separate from the current host database. Browser,
 Codex workers, document rendering and schedules remain on the host. See
 `docs/CONTAINERS_AND_CLOUD.md` for private inputs, backups, restore and AWS work.
+
+## Container database selected locally
+
+A verified host snapshot is now restored into Compose. Ignored `local/database.json`
+selects 127.0.0.1:55432/resume_db as the default for newly started host services
+and workers. Explicit environment settings override the profile. The original
+host database and private migration archives/reports are retained for recovery;
+new work must use the container primary. Full applicant files remain on disk.
+CLI/API worker options are documented in `docs/CODEX_WORKERS.md`; the worker
+container itself has not been implemented or authenticated.
