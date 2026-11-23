@@ -17,12 +17,13 @@ from psycopg.rows import dict_row
 
 from storage.metadata import posting_fields
 from storage.visibility import DISPLAY_SCORE, SYDNEY, VISIBLE_CAPTURES
+from workflow.context import private_input, stage_prompt
 from . import guidance
 from .files import GENERATED_DOCUMENTS, PROJECT_ROOT, document_file
 
 DOC_KINDS = ("resume", "cover-letter")
-TEMPLATE = "local/resume/William_Qi_Technical_Resume_Single_Column.docx"
-LETTER_STYLE = GENERATED_DOCUMENTS / "620" / "cover-letter.docx"
+TEMPLATE = private_input("resume_template.docx")
+LETTER_STYLE = private_input("cover_letter_style.docx")
 WORD_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 
@@ -116,7 +117,7 @@ def prepare_documents(conn, day, min_score):
             shutil.copyfile(LETTER_STYLE, stage / "cover-letter-example.docx")
         data = [jobs[0] for jobs in todo.values()]
         (stage / "jobs.json").write_text(json.dumps(data, ensure_ascii=False, default=float), encoding="utf-8")
-        prompt = (PROJECT_ROOT / "prompts/document_generation.md").read_text(encoding="utf-8").format(
+        prompt = stage_prompt("document_generation").format(
             run_date=day.strftime("%d %B %Y"), min_score=min_score, guidance=guidance,
         )
         env = {name: value for name, value in os.environ.items() if not name.startswith("PG")}

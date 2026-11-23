@@ -1,0 +1,97 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "matches"
+  ],
+  "properties": {
+    "matches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "details",
+          "java_role",
+          "requirements"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "details": {
+            "type": "string"
+          },
+          "java_role": {
+            "type": "string",
+            "enum": [
+              "core",
+              "alternative",
+              "peripheral",
+              "absent"
+            ]
+          },
+          "requirements": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "category",
+                "jd_quote",
+                "required_level",
+                "evidence_level",
+                "resume_quote",
+                "explanation"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "technical",
+                    "experience",
+                    "domain",
+                    "preferred"
+                  ]
+                },
+                "jd_quote": {
+                  "type": "string"
+                },
+                "required_level": {
+                  "type": "integer",
+                  "enum": [
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
+                },
+                "evidence_level": {
+                  "type": "integer",
+                  "enum": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
+                },
+                "resume_quote": {
+                  "type": "string"
+                },
+                "explanation": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,4 @@
+Read applicant_profile.md for confirmed eligibility and preferences. Never infer citizenship, permanent residency or clearance from Australian work rights.
+Mandatory PR/citizenship or active security clearance that the applicant cannot establish makes the job ineligible and its score zero. Preferences and explicitly accepted visa alternatives are not mandatory exclusions. A PR meaning pull request is not residency.
+Use the requested displayed score threshold (default 75) for all hiring models. The displayed score already includes the configured client-delivery deduction; never deduct it again. Agency referrals alone do not establish outsourcing. Unclear contracts and technical gaps must be disclosed but do not independently block document generation.
+An explicit document request can override a score threshold, never factual accuracy or an unmet mandatory eligibility condition.

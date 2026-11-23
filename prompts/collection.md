@@ -1,0 +1,4 @@
+Collect LinkedIn, SEEK and Indeed separately using the explicit run sources and current saved search URLs/filters. Preserve user keywords and location/date/work-mode filters. Record source URLs and capture time in the database.
+Apply persisted title exclusions before fetching details, researching employers or scoring. Exclude unrelated sales, executive/director, intern and graduate roles according to the database title rules, not ad-hoc chat memory.
+Conservatively merge cross-platform duplicates. Preserve genuinely different levels, cities and roles. Respect applied/excluded state and do not revive user-cancelled batches. Avoid concurrent pipeline runs; retry only failed/incomplete stages with bounded attempts.
+A login, CAPTCHA or Indeed 403 is a blocker to report, not permission to bypass access controls. Finish available sources and report partial completion. Authenticated browser sessions are runtime inputs, not repository credentials.

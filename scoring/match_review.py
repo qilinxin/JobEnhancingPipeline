@@ -15,6 +15,8 @@ from psycopg.types.json import Jsonb
 from .requirements import calculate_requirements, CATEGORY_POINTS
 
 from documents.guidance import RESUME_MASTER
+from workflow.context import stage_prompt
+
 from storage.title_blacklist import TITLE_ALLOWED
 from storage.metadata import posting_fields
 from storage.postgres import connect
@@ -26,21 +28,9 @@ JAVA_FACTORS = SETTINGS["scoring"]["java_factors"]
 REQUIREMENT_FIELDS = {"name": "string", "category": "string", "jd_quote": "string",
                       "required_level": "integer", "evidence_level": "integer",
                       "resume_quote": "string", "explanation": "string"}
-ITEM_SCHEMA = {"type": "object", "additionalProperties": False,
-               "required": list(REQUIREMENT_FIELDS),
-               "properties": {**{k: {"type": v} for k, v in REQUIREMENT_FIELDS.items()},
-                              "category": {"type": "string", "enum": list(CATEGORY_POINTS)},
-                              "required_level": {"type": "integer", "enum": [1, 2, 3, 4]},
-                              "evidence_level": {"type": "integer", "enum": [0, 1, 2, 3, 4]}}}
-SCHEMA = {"type": "object", "additionalProperties": False, "required": ["matches"],
-          "properties": {"matches": {"type": "array", "items": {
-              "type": "object", "additionalProperties": False,
-              "required": ["id", "details", "java_role", "requirements"],
-              "properties": {"id": {"type": "integer"}, "details": {"type": "string"},
-                             "java_role": {"type": "string", "enum": list(JAVA_FACTORS)},
-                             "requirements": {"type": "array", "items": ITEM_SCHEMA}}
-          }}}}
-PROMPT = (Path(__file__).resolve().parents[1] / "prompts/resume_matching.md").read_text(encoding="utf-8")
+SCHEMA = json.loads((Path(__file__).resolve().parents[1] / "prompts/schemas/resume_matching.json").read_text())
+
+PROMPT = stage_prompt("resume_matching")
 
 
 def score_run(run_id, *, rescore=False, capture_id=None, missing_breakdown=False, capture_day=None):

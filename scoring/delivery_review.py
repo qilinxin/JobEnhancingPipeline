@@ -14,34 +14,17 @@ from urllib.parse import urlsplit
 from psycopg import Error
 from psycopg.rows import dict_row
 
+from workflow.context import stage_prompt
+
 from storage.title_blacklist import TITLE_ALLOWED
 from storage.metadata import posting_fields
 from storage.postgres import connect
 
 BATCH_SIZE = 12
 MODELS = ("In-house", "Client delivery")
-OUTPUT_SCHEMA = {
-    "type": "object",
-    "additionalProperties": False,
-    "required": ["reviews"],
-    "properties": {
-        "reviews": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "additionalProperties": False,
-                "required": ["id", "model", "notes", "sources"],
-                "properties": {
-                    "id": {"type": "integer"},
-                    "model": {"type": ["string", "null"], "enum": [*MODELS, None]},
-                    "notes": {"type": "string"},
-                    "sources": {"type": "array", "items": {"type": "string"}},
-                },
-            },
-        },
-    },
-}
-INSTRUCTIONS = (Path(__file__).resolve().parents[1] / "prompts/company_review.md").read_text(encoding="utf-8")
+OUTPUT_SCHEMA = json.loads((Path(__file__).resolve().parents[1] / "prompts/schemas/company_review.json").read_text())
+
+INSTRUCTIONS = stage_prompt("company_review")
 
 
 def pending_captures(conn, run_id):
