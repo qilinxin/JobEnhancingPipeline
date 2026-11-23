@@ -58,3 +58,10 @@ The match detail UI uses a compact three-column table (dimension, score, evidenc
 and gaps). Group technical/preferred requirements by required depth; aggregate
 experience/domain rows. Keep quotes and individual item calculations in the
 database, rather than expanding them into long UI cards.
+
+## Personal post drafts
+
+Save LinkedIn and other personal post drafts outside this repository in the
+existing desktop `summer` directory (`~/Desktop/summer`; on this machine,
+`/Users/qilinxin0421/Desktop/summer`). Do not commit or push draft content.
+This location applies to future posts unless the user specifies another destination.
