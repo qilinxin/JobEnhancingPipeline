@@ -368,7 +368,7 @@ def job_detail(conn, capture_id):
 </div>""", history=detail_capture_history(conn, row["captured_at"].astimezone(SYDNEY).date()))
 
 
-def sample_match_page(job, *, guest, history):
+def sample_match_page(job, *, guest, history, samples=()):
     ledger = job["ledger"]
     evidence = "".join(
         f'<tr><th scope="row">{html(item["name"])}</th>'
@@ -377,13 +377,18 @@ def sample_match_page(job, *, guest, history):
         f'<td>{item["earned"]:.2f} / {item["available"]:.2f}</td></tr>'
         for item in ledger["requirements"]
     )
+    downloads = "".join(
+        f'<a href="/samples/{html(kind)}">Download {html(label)} (DOCX)</a>'
+        for kind, label in samples
+    )
+    download_panel = f'<nav class="detail-links" aria-label="Public sample documents">{downloads}</nav>' if downloads else ""
     return render_shell("Sample match", f"""<div class="workspace-page detail">
 <a class="back" href="/sample">‹ Back to sample matches</a>
 <div class="heading"><div><div class="overline">Illustrative role</div>
 <h1>{html(job["title"])}</h1>
 <p class="subtitle">An original composite, scored using the pipeline rubric.</p></div>
 <div class="stat feature"><strong>{job["display_score"]:.2f}</strong><span>match score / 100</span></div></div>
-<section class="description"><h2>Job description</h2><div class="prewrap">{html(job["description"])}</div></section>
+{download_panel}<section class="description"><h2>Job description</h2><div class="prewrap">{html(job["description"])}</div></section>
 <section class="description"><h2>Match detail</h2>{format_requirement_ledger(ledger)}
 <div class="requirement-ledger"><table class="requirement-table"><thead><tr>
 <th scope="col">Requirement</th><th scope="col">What the role needs</th>
@@ -468,15 +473,21 @@ class JobsHandler(BaseHTTPRequestHandler):
                     keyword = parse_qs(target.query).get("q", [""])[0].strip()[:200]
                     rows = [row for row in sample_rows() if keyword.casefold() in
                             " ".join((row["title"], *row["key_technologies"])).casefold()]
+                    with connect() as conn:
+                        history = detail_capture_history(conn)
                     body = render_library(rows, [], datetime.now(SYDNEY).date(),
-                                          keyword=keyword, guest=guest, demo=True)
+                                          keyword=keyword, guest=guest, demo=True, history_override=history)
                 else:
                     slug = target.path.removeprefix("/sample/")
                     if slug not in SAMPLES:
                         self.respond(HTTPStatus.NOT_FOUND, auth.frame("Sample not found", "<h1>Sample not found</h1>"))
                         return
+                    samples = [(kind, label) for kind, label in (
+                        ("resume", "public master résumé"), ("cover-letter", "public cover letter"),
+                    ) if self.sample_path(kind)]
                     with connect() as conn:
-                        body = sample_match_page(sample_job(slug), guest=guest, history=detail_capture_history(conn))
+                        body = sample_match_page(sample_job(slug), guest=guest,
+                                                 history=detail_capture_history(conn), samples=samples)
                 self.respond(HTTPStatus.OK, body.replace(
                     "</body>", f'<div class="session-controls">{auth.LOGOUT}</div></body>'
                 ))

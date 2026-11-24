@@ -58,7 +58,7 @@ def render_shell(title, body, *, active='jobs', history='', script=False, guest=
 <div class="shell"><header class="topbar"><div class="breadcrumb"><a href="/">Workspace</a><span>/</span><strong>{safe(title)}</strong></div><a href="/" class="mobilebrand"><span class="brandmark">JL</span>Job Library</a><span class="workspace-label">{workspace_label}</span></header>{mobile_nav}<main>{body}</main></div></body></html>'''
 
 
-def render_library(rows, dates, day, *, show_applied=False, show_excluded=False, keyword='', guest=False, samples=(), demo=False):
+def render_library(rows, dates, day, *, show_applied=False, show_excluded=False, keyword='', guest=False, samples=(), demo=False, history_override=None):
     def view_url(view='', capture_day=day):
         query = {'date': capture_day.isoformat()}
         if view: query[view] = '1'
@@ -149,11 +149,12 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
                          'Explore five original roles and open each card for its scoring breakdown.')
                 .replace('<option>SEEK</option><option>LinkedIn</option><option>Indeed</option>', '<option>Sample</option>')
                 .replace('Documents not generated', 'Illustrative role'))
+    history = ''.join(links) if history_override is None else history_override
     if guest:
         body = body.replace('title, company or technology', 'title, location or technology')
         downloads = ''.join(f'<a href="/samples/{safe(kind)}">{safe(label)} template</a>'
                             for kind, label in samples)
         if downloads:
             body += f'<div class="toolbar documentlinks">{downloads}</div>'
-        return render_shell(heading, body, history=''.join(links), script=True, guest=True)
-    return render_shell(heading, body, history=''.join(links), script=True)
+        return render_shell(heading, body, history=history, script=True, guest=True)
+    return render_shell(heading, body, history=history, script=True)
