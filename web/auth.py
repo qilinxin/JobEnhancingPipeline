@@ -98,23 +98,3 @@ def login_page(message=""):
 <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256">
 <button type="submit">Sign in</button></form>
 <form method="post" action="/guest"><button class="access-secondary" type="submit">Explore as guest</button></form>""")
-
-
-def portfolio_page(samples):
-    cards = "".join(
-        f"<article><h2>{title}</h2><p>{company} · Match {score}/100</p></article>"
-        for title, company, score in (
-            ("Early-stage Software Engineer", "Company P", 83),
-            ("Senior Java Engineer", "Company B", 91),
-            ("Systems Integration Engineer", "Company C", 76),
-        )
-    )
-    links = "".join(f'<li><a href="/samples/{kind}">{label}</a></li>' for kind, label in samples)
-    downloads = f'<h2>Application samples</h2><ul>{links}</ul>' if links else ""
-    return frame("Guest portfolio", f"""
-<div class="access-heading"><span class="brandmark">JL</span>{LOGOUT}</div>
-<h1>Job matching demo</h1>
-<p>Illustrative roles and scores. Select William’s sign-in to access the private workspace.</p>
-<div class="demo-cards">{cards}</div>{downloads}
-<section><h2>How a match is scored</h2><p>In the Java example, verified Spring Boot and SQL
-experience earns credit. Kafka remains a gap when the résumé contains no direct evidence.</p></section>""")

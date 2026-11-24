@@ -29,7 +29,7 @@ def safe(value):
     return escape(str(value)) if value is not None else ''
 
 
-def render_shell(title, body, *, active='jobs', history='', script=False):
+def render_shell(title, body, *, active='jobs', history='', script=False, guest=False):
     navigation = ''.join(
         f'<a class="navitem{ " active" if key == active else ""}" href="{url}"'
         f'{ " aria-current=page" if key == active else ""}>{icon(symbol)}<span>{label}</span></a>'
@@ -42,9 +42,14 @@ def render_shell(title, body, *, active='jobs', history='', script=False):
     history = f'<div class="eyebrow">Capture history</div><nav class="dates" aria-label="Capture dates">{history}</nav>' if history else ''
     scripts = '<script src="/library.js" defer></script>' if script else ''
     mobile_nav = '<nav class="mobile-nav" aria-label="Workspace navigation">' + navigation + '</nav>'
+    footer = '<strong>Guest preview</strong>' if guest else '<strong>Private job workspace</strong><a href="https://www.seek.com.au/java-software-engineer-jobs" target="_blank" rel="noopener">Search SEEK ↗</a><a href="https://au.indeed.com/jobs?q=Java+Software+Engineer" target="_blank" rel="noopener">Search Indeed ↗</a>'
+    if guest:
+        navigation = '<span class="navitem active" aria-current="page">Captured jobs</span>'
+        mobile_nav = ''
+    workspace_label = 'Guest preview' if guest else 'Personal workspace'
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{safe(title)} · Job Library</title><link rel="stylesheet" href="/library.css">{scripts}</head><body>
-<aside class="sidebar"><a href="/" class="brand"><span class="brandmark">JL</span>Job Library</a>{navigation}{history}<div class="sidebarfooter"><strong>Private job workspace</strong><a href="https://www.seek.com.au/java-software-engineer-jobs" target="_blank" rel="noopener">Search SEEK ↗</a><a href="https://au.indeed.com/jobs?q=Java+Software+Engineer" target="_blank" rel="noopener">Search Indeed ↗</a></div></aside>
-<div class="shell"><header class="topbar"><div class="breadcrumb"><a href="/">Workspace</a><span>/</span><strong>{safe(title)}</strong></div><a href="/" class="mobilebrand"><span class="brandmark">JL</span>Job Library</a><span class="workspace-label">Personal workspace</span></header>{mobile_nav}<main>{body}</main></div></body></html>'''
+<aside class="sidebar"><a href="/" class="brand"><span class="brandmark">JL</span>Job Library</a>{navigation}{history}<div class="sidebarfooter">{footer}</div></aside>
+<div class="shell"><header class="topbar"><div class="breadcrumb"><a href="/">Workspace</a><span>/</span><strong>{safe(title)}</strong></div><a href="/" class="mobilebrand"><span class="brandmark">JL</span>Job Library</a><span class="workspace-label">{workspace_label}</span></header>{mobile_nav}<main>{body}</main></div></body></html>'''
 
 
 def render_library(rows, dates, day, *, show_applied=False, show_excluded=False, keyword=''):
@@ -112,3 +117,29 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
 <nav class="tabsbar" aria-label="Job status">{navigation[0]}<button class="tab" id="shortlist" aria-pressed="false">75+ matches <small>{strong}</small></button>{''.join(navigation[1:])}<span class="sort">Sorted by <strong>best match ↓</strong></span></nav>
 <div class="listmeta"><strong id="showing">{len(rows)} opportunities</strong><span class="local-filter-note">Source and score filters apply to this view</span></div><section class="list" aria-label="Job list">{''.join(cards)}{empty}<p class="empty" id="filteredEmpty" hidden>No jobs match these filters. Try another source or match score.</p></section><footer class="footer"><span class="hint">{date_label}</span><button class="reset" id="resetFilters">Reset filters</button></footer>'''
     return render_shell(heading, body, history=''.join(links), script=True)
+
+
+def render_guest_library(rows, samples):
+    cards = []
+    for title, initial, score in rows:
+        number = float(score) if score is not None else 0
+        score_text = f'{number:.2f}'.rstrip('0').rstrip('.') if score is not None else '—'
+        cards.append(f'''<article class="jobrow">
+<div class="jobmain"><div class="companyicon" aria-hidden="true">{safe(initial)}</div>
+<div class="jobinfo"><h2 class="jobtitle">{safe(title)}</h2>
+<div class="companyline"><span>Company {safe(initial)}</span></div></div></div>
+<div class="score"><strong>{score_text}</strong><small>{'PENDING' if score is None else 'MATCH SCORE'}</small>
+<progress class="scoreline" max="100" value="{max(0, min(100, number))}" aria-label="Match score progress"></progress></div>
+</article>''')
+    links = ''.join(f'<a href="/samples/{safe(kind)}">{safe(label)} template</a>' for kind, label in samples)
+    downloads = f'<div class="toolbar documentlinks">{links}</div>' if links else ''
+    strong = sum(score is not None and score >= 75 for _, _, score in rows)
+    listing = ''.join(cards) or '<p class="empty">No roles to display.</p>'
+    body = f'''<div class="heading"><div><h1>Captured jobs</h1>
+<p class="subtitle">Guest preview of recent roles and match scores.</p></div></div>
+<div class="stats"><div class="stat"><strong>{len(rows)}</strong><span>roles in this view</span></div>
+<div class="stat feature"><strong>{strong}</strong><span>75+ matches</span></div></div>
+{downloads}<section class="list" aria-label="Job list">{listing}</section>
+<section><h2>How a match is scored</h2><p>Example: verified Spring Boot and SQL experience earns
+credit for a Java role. Kafka remains a gap when there is no direct evidence.</p></section>'''
+    return render_shell('Captured jobs', body, guest=True)

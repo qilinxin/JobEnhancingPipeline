@@ -16,7 +16,7 @@ from psycopg.rows import dict_row
 
 from documents.files import DOCUMENT_TYPES, document_file
 from web import auth
-from web.library_view import render_shell, render_library, CSS as LIBRARY_CSS, SCRIPT as LIBRARY_SCRIPT
+from web.library_view import render_shell, render_library, render_guest_library, CSS as LIBRARY_CSS, SCRIPT as LIBRARY_SCRIPT
 from collector.job_boards import source_for_url
 from storage.blacklist import set_blacklisted
 from storage.metadata import posting_fields
@@ -426,7 +426,23 @@ class JobsHandler(BaseHTTPRequestHandler):
             if "jobs:private" not in permissions:
                 if target.path == "/" and "portfolio:read" in permissions:
                     samples = [(kind, label) for kind, label in DOCUMENTS.items() if self.sample_path(kind)]
-                    self.respond(HTTPStatus.OK, auth.portfolio_page(samples))
+                    with connect() as conn:
+                        rows = conn.execute(f"""
+                            SELECT c.title,
+                                   COALESCE(UPPER(SUBSTRING(
+                                       split_part(regexp_replace(
+                                           replace(btrim(COALESCE(c.company, '')), c.title, ''), '^[[:space:]]+', ''
+                                       ), '•', 1) FROM '[[:alnum:]]')), '—'),
+                                   {DISPLAY_SCORE}
+                            FROM public.linkedin_job_captures c
+                            WHERE {VISIBLE_CAPTURES}
+                            ORDER BY c.captured_at DESC, c.id DESC
+                            LIMIT 100
+                        """).fetchall()
+                    body = render_guest_library(rows, samples)
+                    self.respond(HTTPStatus.OK, body.replace(
+                        "</body>", f'<div class="session-controls">{auth.LOGOUT}</div></body>'
+                    ))
                 else:
                     self.respond(HTTPStatus.FORBIDDEN, auth.frame("Access denied", "<h1>Access denied</h1>"))
                 return
