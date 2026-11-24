@@ -58,14 +58,15 @@ def render_shell(title, body, *, active='jobs', history='', script=False, guest=
 <div class="shell"><header class="topbar"><div class="breadcrumb"><a href="/">Workspace</a><span>/</span><strong>{safe(title)}</strong></div><a href="/" class="mobilebrand"><span class="brandmark">JL</span>Job Library</a><span class="workspace-label">{workspace_label}</span></header>{mobile_nav}<main>{body}</main></div></body></html>'''
 
 
-def render_library(rows, dates, day, *, show_applied=False, show_excluded=False, keyword='', guest=False, samples=()):
+def render_library(rows, dates, day, *, show_applied=False, show_excluded=False, keyword='', guest=False, samples=(), demo=False):
     def view_url(view='', capture_day=day):
         query = {'date': capture_day.isoformat()}
         if view: query[view] = '1'
         return '/?' + urlencode(query)
 
+    read_only = guest or demo
     current = 'excluded' if show_excluded else 'applied' if show_applied else ''
-    heading = 'Search results' if keyword else {'excluded': 'Excluded jobs', 'applied': 'Applied jobs', '': 'Captured jobs'}[current]
+    heading = 'Sample match' if demo else 'Search results' if keyword else {'excluded': 'Excluded jobs', 'applied': 'Applied jobs', '': 'Captured jobs'}[current]
     links = []
     date_options = []
     for entry in dates:
@@ -85,27 +86,30 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
         if guest:
             company = initials[:1] or '—'
             initials = company
-        url = row['canonical_url']
-        source = 'Indeed' if url.startswith('urn:manual:indeed:') else source_for_url(url) or 'LinkedIn'
+        url = row.get('canonical_url', '')
+        source = 'Sample' if demo else 'Indeed' if url.startswith('urn:manual:indeed:') else source_for_url(url) or 'LinkedIn'
         score = row['display_score']
         score_number = float(score) if score is not None else -1
         score_text = f'{score_number:.2f}'.rstrip('0').rstrip('.') if score is not None else '—'
-        docs = {kind: document_file(row['id'], kind) for kind in ('resume', 'cover-letter')}
-        complete = all(docs.values()); ready += int(complete)
-        document_links = ''.join(f'<a href="/captures/{row["id"]}/download/{kind}">{label}</a>' for kind, label in (('resume','Resume'), ('cover-letter','Cover letter')) if docs[kind])
+        docs = {} if demo else {kind: document_file(row['id'], kind) for kind in ('resume', 'cover-letter')}
+        complete = bool(docs) and all(docs.values()); ready += int(complete)
+        document_links = ''.join(f'<a href="/captures/{row["id"]}/download/{kind}">{label}</a>' for kind, label in (('resume','Resume'), ('cover-letter','Cover letter')) if docs.get(kind))
         if guest:
             document_links = 'Documents ready' if complete else ''
         title = safe(row['title'])
-        title_markup = title if guest else f'<a href="/captures/{row["id"]}">{title}</a>'
+        if demo:
+            title_markup = f'<a href="/sample/{safe(row["sample_slug"])}">{title}</a>'
+        else:
+            title_markup = title if guest else f'<a href="/captures/{row["id"]}">{title}</a>'
         model = {'In-house':'In-house', 'Client delivery':'Outsourced'}.get(row['reviewed_delivery_model'], 'Unconfirmed') if row['delivery_reviewed_at'] else 'Pending review'
         mode_match = re.search(r'\b(hybrid|remote|on[ -]site)\b', location or '', re.I)
         city = row['city'] or location or 'Location not stated'
         mode = ' · ' + mode_match[0].title() if mode_match and mode_match[0].lower() not in city.lower() else ''
-        captured = f'<span class="dot">·</span><span>{row["captured_at"].astimezone(SYDNEY):%d %b %Y}</span>' if keyword else ''
+        captured = f'<span class="dot">·</span><span>{row["captured_at"].astimezone(SYDNEY):%d %b %Y}</span>' if keyword and not demo else ''
         tags = ''.join(f'<span class="tag">{safe(t)}</span>' for t in (row['key_technologies'] or []))
         forms = []
         for status in ('applied', 'excluded'):
-            if guest:
+            if read_only:
                 label = 'Mark applied' if status == 'applied' else 'Exclude'
                 forms.append(f'<button type="button" disabled>{label}</button>')
                 continue
@@ -123,19 +127,28 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
     navigation = []
     for value, label in (('', 'Captured jobs'), ('applied', 'Applied'), ('excluded', 'Excluded')):
         active = current == value and not keyword
-        if guest and value:
+        if read_only and value:
             navigation.append(f'<span class="tab" aria-disabled="true">{label}</span>')
             continue
         navigation.append(f'<a class="tab" href="{safe(view_url(value))}"{ " aria-current=page" if active else ""}>{label}</a>')
-    clear = f'<a class="clearsearch" href="{safe(view_url())}">Clear search for “{safe(keyword)}”</a>' if keyword else ''
+    list_url = '/sample' if demo else view_url()
+    clear = f'<a class="clearsearch" href="{safe(list_url)}">Clear search for “{safe(keyword)}”</a>' if keyword else ''
     empty = '<p class="empty">No jobs match this view. Choose another capture date or search across all dates.</p>' if not rows else ''
-    date_label = 'Across all capture dates' if keyword else day.strftime('%A, %d %B %Y')
+    date_label = 'Illustrative dataset' if demo else 'Across all capture dates' if keyword else day.strftime('%A, %d %B %Y')
     body = f'''<div class="heading"><div><div class="overline">Your opportunity workspace</div><h1>{heading}</h1><p class="subtitle">Review matches, prepare documents and track your applications.</p></div><div class="datebadge">{icon('calendar')}<span>{date_label}</span></div></div>
 <div class="mobilehistory"><label for="captureDate" class="searchlabel">Capture date</label><select id="captureDate">{''.join(date_options)}</select></div>
 <div class="stats"><div class="stat"><strong>{len(rows)}</strong><span>roles in this view</span></div><div class="stat feature"><strong>{strong}</strong><span>75+ matches</span></div><div class="stat"><strong>{ready}</strong><span>document sets ready</span></div></div>
 <div class="toolbar"><form class="job-search" method="get" action="/" role="search"><label class="search"><span class="searchlabel">Search all capture dates</span>{icon('search')}<input name="q" type="search" maxlength="200" value="{safe(keyword)}" placeholder="Search all dates: title, company or technology…"></label><button class="searchbutton">Search</button></form><select id="source" class="select" aria-label="Filter source"><option value="all">All sources</option><option>SEEK</option><option>LinkedIn</option><option>Indeed</option></select><select id="minimum" class="select" aria-label="Minimum match score"><option value="-1">Any score</option><option value="75">75+ matches</option><option value="85">85+ matches</option></select><div class="viewtoggle" aria-label="List density"><button id="comfortable" aria-label="Comfortable layout" aria-pressed="true">{icon('grid')}</button><button id="compact" aria-label="Compact layout" aria-pressed="false">{icon('list')}</button></div></div>{clear}
 <nav class="tabsbar" aria-label="Job status">{navigation[0]}<button class="tab" id="shortlist" aria-pressed="false">75+ matches <small>{strong}</small></button>{''.join(navigation[1:])}<span class="sort">Sorted by <strong>best match ↓</strong></span></nav>
 <div class="listmeta"><strong id="showing">{len(rows)} opportunities</strong><span class="local-filter-note">Source and score filters apply to this view</span></div><section class="list" aria-label="Job list">{''.join(cards)}{empty}<p class="empty" id="filteredEmpty" hidden>No jobs match these filters. Try another source or match score.</p></section><footer class="footer"><span class="hint">{date_label}</span><button class="reset" id="resetFilters">Reset filters</button></footer>'''
+    if demo:
+        body = (body.replace('action="/" role="search"', 'action="/sample" role="search"')
+                .replace('Search all dates: title, company or technology…', 'Search sample roles…')
+                .replace('Search all capture dates', 'Search sample roles')
+                .replace('Review matches, prepare documents and track your applications.',
+                         'Explore five original roles and open each card for its scoring breakdown.')
+                .replace('<option>SEEK</option><option>LinkedIn</option><option>Indeed</option>', '<option>Sample</option>')
+                .replace('Documents not generated', 'Illustrative role'))
     if guest:
         body = body.replace('title, company or technology', 'title, location or technology')
         downloads = ''.join(f'<a href="/samples/{safe(kind)}">{safe(label)} template</a>'

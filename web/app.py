@@ -16,13 +16,14 @@ from psycopg.rows import dict_row
 
 from documents.files import DOCUMENT_TYPES, document_file
 from web import auth
+from web.sample_jobs import SAMPLES, sample_job, sample_rows
 from web.library_view import render_shell, render_library, CSS as LIBRARY_CSS, SCRIPT as LIBRARY_SCRIPT
 from collector.job_boards import source_for_url
 from storage.blacklist import set_blacklisted
 from storage.metadata import posting_fields
 from storage.postgres import connect
 from storage.title_blacklist import TITLE_ALLOWED, set_title_keyword
-from scoring.requirements import CATEGORY_LABELS, LEVELS, calculate_requirements
+from scoring.requirements import CATEGORY_LABELS, LEVELS
 from storage.visibility import CLIENT_DELIVERY_PENALTY, DISPLAY_SCORE, SYDNEY, VISIBLE_CAPTURES
 
 STYLESHEET = LIBRARY_CSS
@@ -367,42 +368,27 @@ def job_detail(conn, capture_id):
 </div>""", history=detail_capture_history(conn, row["captured_at"].astimezone(SYDNEY).date()))
 
 
-def sample_match_page(*, guest, history):
-    examples = (
-        ("Java / Spring Boot", "technical", 3, 3, "Java and Spring Boot API development",
-         "Built and maintained Spring Boot APIs for a treasury platform.",
-         "Direct evidence of production backend delivery."),
-        ("SQL", "technical", 3, 3, "SQL and relational databases",
-         "Used SQL to diagnose production issues and supported a database migration.",
-         "Direct evidence of troubleshooting and database work."),
-        ("Kafka", "technical", 3, 0, "Hands-on Kafka development", "",
-         "No verified Kafka delivery example for this sample."),
-        ("End-to-end delivery", "experience", 3, 3, "Deliver changes from design through release",
-         "Defined interfaces, coordinated UAT and supported releases.",
-         "Evidence covers design, validation and release."),
-        ("Financial systems", "domain", 3, 3, "Financial services application experience",
-         "Worked on treasury and asset-backed securities systems.",
-         "The domain aligns with the role."),
-        ("Cloud operations", "preferred", 3, 2, "Production cloud operations",
-         "Built Kubernetes monitoring and load-test tooling as an intern.",
-         "Relevant hands-on exposure, with partial credit for the production requirement."),
+def sample_match_page(job, *, guest, history):
+    ledger = job["ledger"]
+    evidence = "".join(
+        f'<tr><th scope="row">{html(item["name"])}</th>'
+        f'<td>{html(item["jd_quote"])}</td>'
+        f'<td>{html(item["resume_quote"] or item["explanation"])}</td>'
+        f'<td>{item["earned"]:.2f} / {item["available"]:.2f}</td></tr>'
+        for item in ledger["requirements"]
     )
-    items = [dict(name=name, category=category, required_level=required, evidence_level=evidence,
-                  jd_quote=requirement, resume_quote=proof, explanation=explanation)
-             for name, category, required, evidence, requirement, proof, explanation in examples]
-    score, ledger, _ = calculate_requirements(
-        items, "\n".join(item["jd_quote"] for item in items),
-        "\n".join(item["resume_quote"] for item in items),
-    )
-    return render_shell("Sample match", f"""<a class="back" href="/">‹ Back to captured jobs</a>
+    return render_shell("Sample match", f"""<div class="workspace-page detail">
+<a class="back" href="/sample">‹ Back to sample matches</a>
 <div class="heading"><div><div class="overline">Illustrative role</div>
-<h1>Senior Java Engineer · Financial Platforms</h1>
-<p class="subtitle">An original example scored with the same requirement rules as the pipeline.</p></div>
-<div class="stat feature"><strong>{score:.2f}</strong><span>match score / 100</span></div></div>
-<section class="detail-card"><h2>Match detail</h2>
-<p>Each requirement earns credit in proportion to the verified evidence level, capped at its full weight.
-This example has no hiring-model deduction.</p>{format_requirement_ledger(ledger)}</section>""",
-                        guest=guest, history=history)
+<h1>{html(job["title"])}</h1>
+<p class="subtitle">An original composite, scored using the pipeline rubric.</p></div>
+<div class="stat feature"><strong>{job["display_score"]:.2f}</strong><span>match score / 100</span></div></div>
+<section class="description"><h2>Job description</h2><div class="prewrap">{html(job["description"])}</div></section>
+<section class="description"><h2>Match detail</h2>{format_requirement_ledger(ledger)}
+<div class="requirement-ledger"><table class="requirement-table"><thead><tr>
+<th scope="col">Requirement</th><th scope="col">What the role needs</th>
+<th scope="col">Evidence / gap</th><th scope="col">Points</th></tr></thead>
+<tbody>{evidence}</tbody></table></div></section></div>""", guest=guest, history=history)
 
 
 class JobsHandler(BaseHTTPRequestHandler):
@@ -475,9 +461,22 @@ class JobsHandler(BaseHTTPRequestHandler):
                     self.respond(HTTPStatus.NOT_FOUND, auth.frame("Sample unavailable", "<h1>Sample unavailable</h1>"))
                 return
             guest = "jobs:private" not in permissions
-            if target.path == "/sample" and "portfolio:read" in permissions:
-                with connect() as conn:
-                    body = sample_match_page(guest=guest, history=detail_capture_history(conn))
+            if "portfolio:read" in permissions and (
+                target.path == "/sample" or target.path.startswith("/sample/")
+            ):
+                if target.path == "/sample":
+                    keyword = parse_qs(target.query).get("q", [""])[0].strip()[:200]
+                    rows = [row for row in sample_rows() if keyword.casefold() in
+                            " ".join((row["title"], *row["key_technologies"])).casefold()]
+                    body = render_library(rows, [], datetime.now(SYDNEY).date(),
+                                          keyword=keyword, guest=guest, demo=True)
+                else:
+                    slug = target.path.removeprefix("/sample/")
+                    if slug not in SAMPLES:
+                        self.respond(HTTPStatus.NOT_FOUND, auth.frame("Sample not found", "<h1>Sample not found</h1>"))
+                        return
+                    with connect() as conn:
+                        body = sample_match_page(sample_job(slug), guest=guest, history=detail_capture_history(conn))
                 self.respond(HTTPStatus.OK, body.replace(
                     "</body>", f'<div class="session-controls">{auth.LOGOUT}</div></body>'
                 ))
