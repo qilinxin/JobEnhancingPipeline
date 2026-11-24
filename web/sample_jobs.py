@@ -72,6 +72,16 @@ SAMPLES = {
 }
 
 
+# Representative source links for the composite themes, not the sample roles.
+SAMPLE_REFERENCES = {
+    "java-payments": ("SEEK", "https://www.seek.com.au/job/96055342"),
+    "full-stack-workflow": ("LinkedIn", "https://www.linkedin.com/jobs/view/4493611695/"),
+    "enterprise-integration": ("LinkedIn", "https://www.linkedin.com/jobs/view/4493553389/"),
+    "cloud-reliability": ("SEEK", "https://www.seek.com.au/job/96044267"),
+    "secure-api": ("LinkedIn", "https://www.linkedin.com/jobs/view/4493603667/"),
+}
+
+
 def sample_job(slug):
     title, company, summary, requirements = SAMPLES[slug]
     items = [
@@ -84,7 +94,8 @@ def sample_job(slug):
     score, ledger, _ = calculate_requirements(
         items, description, "\n".join(item["resume_quote"] for item in items)
     )
-    return dict(sample_slug=slug, title=title, company=company, location="Sydney · Hybrid",
+    source_label, source_url = SAMPLE_REFERENCES[slug]
+    return dict(source_label=source_label, source_url=source_url, sample_slug=slug, title=title, company=company, location="Sydney · Hybrid",
                 city="Sydney", display_score=score, description=description, summary=summary,
                 key_technologies=[item["name"] for item in items if item["category"] == "technical"],
                 delivery_reviewed_at=True, reviewed_delivery_model="In-house", ledger=ledger)

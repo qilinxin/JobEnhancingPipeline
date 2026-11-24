@@ -381,12 +381,14 @@ def sample_match_page(job, *, guest, history, samples=()):
         f'<a href="/samples/{html(kind)}">Download {html(label)} (DOCX)</a>'
         for kind, label in samples
     )
-    download_panel = f'<nav class="detail-links" aria-label="Public sample documents">{downloads}</nav>' if downloads else ""
+    reference = (f'<a href="{html(job["source_url"])}" target="_blank" rel="noopener noreferrer">'
+                 f'View reference posting on {html(job["source_label"])} ↗</a>')
+    download_panel = f'<nav class="detail-links" aria-label="Sample resources">{reference}{downloads}</nav>'
     return render_shell("Sample match", f"""<div class="workspace-page detail">
 <a class="back" href="/sample">‹ Back to sample matches</a>
 <div class="heading"><div><div class="overline">Illustrative role</div>
 <h1>{html(job["title"])}</h1>
-<p class="subtitle">An original composite, scored using the pipeline rubric.</p></div>
+<p class="subtitle">An original composite scored with the pipeline rubric. The external link is a reference posting.</p></div>
 <div class="stat feature"><strong>{job["display_score"]:.2f}</strong><span>match score / 100</span></div></div>
 {download_panel}<section class="description"><h2>Job description</h2><div class="prewrap">{html(job["description"])}</div></section>
 <section class="description"><h2>Match detail</h2>{format_requirement_ledger(ledger)}
@@ -483,7 +485,7 @@ class JobsHandler(BaseHTTPRequestHandler):
                         self.respond(HTTPStatus.NOT_FOUND, auth.frame("Sample not found", "<h1>Sample not found</h1>"))
                         return
                     samples = [(kind, label) for kind, label in (
-                        ("resume", "public master résumé"), ("cover-letter", "public cover letter"),
+                        ("resume", "public master resume"), ("cover-letter", "public cover letter"),
                     ) if self.sample_path(kind)]
                     with connect() as conn:
                         body = sample_match_page(sample_job(slug), guest=guest,
