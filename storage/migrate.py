@@ -6,13 +6,15 @@ from pathlib import Path
 import re
 
 from psycopg import sql
+from storage.passwords import hash_password
 from storage.postgres import connect, environment_password
 
 ROOT = Path(__file__).resolve().parent / "sql"
 RUNTIME_TABLES = ("linkedin_searches", "linkedin_collection_runs", "linkedin_jobs",
                   "linkedin_job_captures", "linkedin_company_blacklist", "linkedin_title_blacklist")
-MIGRATIONS = ("add_title_blacklist.sql", "add_citizenship_screening.sql",
+LEGACY_MIGRATIONS = ("add_title_blacklist.sql", "add_citizenship_screening.sql",
               "add_display_deduplication.sql", "add_match_breakdown.sql")
+MIGRATIONS = (*LEGACY_MIGRATIONS, "add_web_auth.sql")
 
 
 def migration_body(body):
@@ -49,14 +51,14 @@ def adopt_current_schema(conn):
     triggers = {row[0] for row in conn.execute("SELECT tgname FROM pg_trigger WHERE tgrelid='public.linkedin_job_captures'::regclass AND NOT tgisinternal AND tgenabled='O'")}
     if not expected_triggers <= triggers:
         raise RuntimeError("Current screening and invalidation triggers are required for adoption.")
-    for filename in MIGRATIONS:
+    for filename in LEGACY_MIGRATIONS:
         text = (ROOT / filename).read_text(encoding="utf-8")
         for name, body in re.findall(r"CREATE OR REPLACE FUNCTION public\.(\w+)\(.*?\).*?AS\s*\$\$(.*?)\$\$;", text, re.S | re.I):
             installed = conn.execute("SELECT prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname=%s", (name,)).fetchall()
             if len(installed) != 1 or installed[0][0].strip() != body.strip():
                 raise RuntimeError(f"Installed function does not match the current migration: {name}")
     with conn.transaction():
-        for filename in MIGRATIONS:
+        for filename in LEGACY_MIGRATIONS:
             digest = hashlib.sha256((ROOT / filename).read_bytes()).hexdigest()
             conn.execute("INSERT INTO public.job_schema_migrations(version,checksum) VALUES (%s,%s)", (filename, digest))
     print("Adopted the verified current schema without rewriting imported rows.", flush=True)
@@ -97,6 +99,20 @@ def main(argv=None):
             conn.execute(sql.SQL("REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM {}").format(sql.Identifier(username)))
             for table in RUNTIME_TABLES:
                 conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE, DELETE ON {} TO {}").format(sql.Identifier("public", table), sql.Identifier(username)))
+            for table, privileges in {
+                "web_users": "SELECT", "web_permissions": "SELECT",
+                "web_sessions": "SELECT, INSERT, DELETE",
+                "web_login_attempts": "SELECT, INSERT, UPDATE",
+            }.items():
+                conn.execute(sql.SQL("GRANT " + privileges + " ON {} TO {}").format(
+                    sql.Identifier("public", table), sql.Identifier(username)))
+            admin_password = environment_password("JOB_ADMIN_PASSWORD")
+            if admin_password:
+                if len(admin_password) < 16:
+                    raise ValueError("The administrator password must contain at least 16 characters.")
+                if conn.execute("SELECT password_hash IS NULL FROM public.web_users WHERE username='william'").fetchone()[0]:
+                    conn.execute("UPDATE public.web_users SET password_hash=%s WHERE username='william'",
+                                 (hash_password(admin_password),))
             for table in RUNTIME_TABLES[:4]:
                 sequence = conn.execute("SELECT pg_get_serial_sequence(%s,'id')", ("public." + table,)).fetchone()[0]
                 if sequence:

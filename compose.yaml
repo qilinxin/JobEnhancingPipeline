@@ -20,6 +20,7 @@ services:
       start_period: 10s
     restart: unless-stopped
   migrate:
+    user: "${LOCAL_UID:-10001}:${LOCAL_GID:-10001}"
     build: .
     image: jobenhancingpipeline:local
     command: ["python", "-m", "storage.migrate"]
@@ -31,9 +32,11 @@ services:
       PGPASSWORD_FILE: /run/secrets/db_admin_password
       APP_DB_USER: resume_app
       APP_DB_PASSWORD_FILE: /run/secrets/db_app_password
+      JOB_ADMIN_PASSWORD_FILE: /run/secrets/william_password
     secrets:
       - db_admin_password
       - db_app_password
+      - william_password
     depends_on:
       db:
         condition: service_healthy
@@ -48,12 +51,14 @@ services:
       PGDATABASE: resume_db
       PGUSER: resume_app
       PGPASSWORD_FILE: /run/secrets/db_app_password
+      JOB_SECURE_COOKIE: "${JOB_SECURE_COOKIE:-0}"
       PUBLIC_ORIGINS: "http://127.0.0.1:${CONTAINER_WEB_PORT:-8768},http://localhost:${CONTAINER_WEB_PORT:-8768}"
     secrets:
       - db_app_password
     ports:
       - "127.0.0.1:${CONTAINER_WEB_PORT:-8768}:8765"
     volumes:
+      - ./local/public_samples:/app/local/public_samples:ro
       - type: bind
         source: ./local/generated_documents
         target: /app/local/generated_documents
@@ -153,6 +158,8 @@ services:
     stop_grace_period: 30s
 
 secrets:
+  william_password:
+    file: ./local/container_secrets/william_password
   db_admin_password:
     file: ./local/container_secrets/db_admin_password
   db_app_password:

@@ -15,6 +15,7 @@ from psycopg import Error
 from psycopg.rows import dict_row
 
 from documents.files import DOCUMENT_TYPES, document_file
+from web import auth
 from web.library_view import render_shell, render_library, CSS as LIBRARY_CSS, SCRIPT as LIBRARY_SCRIPT
 from collector.job_boards import source_for_url
 from storage.blacklist import set_blacklisted
@@ -26,6 +27,7 @@ from storage.visibility import CLIENT_DELIVERY_PENALTY, DISPLAY_SCORE, SYDNEY, V
 
 STYLESHEET = LIBRARY_CSS
 CAPTURE_PATH = re.compile(r"/captures/([0-9]{1,18})(?:/download/(resume|cover-letter))?")
+PUBLIC_SAMPLES = Path(__file__).resolve().parents[1] / "local/public_samples"
 DOCUMENTS = {"resume": "Resume", "cover-letter": "Cover letter"}
 
 def html(value):
@@ -366,9 +368,26 @@ class JobsHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Disposition", disposition)
         self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'self'; script-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(data)
+
+    def token(self):
+        return auth.session_token(self.headers.get("Cookie"))
+
+    def redirect(self, destination, cookie=None):
+        self.send_response(HTTPStatus.SEE_OTHER)
+        self.send_header("Location", destination)
+        self.send_header("Cache-Control", "no-store")
+        if cookie is not None:
+            self.send_header("Set-Cookie", auth.session_cookie(cookie, os.environ.get("JOB_SECURE_COOKIE") == "1"))
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def sample_path(self, kind):
+        path = PUBLIC_SAMPLES / f"{kind}.docx"
+        return path if kind in DOCUMENTS and path.is_file() and not path.is_symlink() else None
 
     def do_GET(self):
         target = urlsplit(self.path)
@@ -385,8 +404,31 @@ class JobsHandler(BaseHTTPRequestHandler):
         try:
             if target.path == "/healthz":
                 with connect() as conn:
-                    conn.execute("SELECT id FROM public.linkedin_jobs LIMIT 0")
+                    conn.execute("SELECT username FROM public.web_users LIMIT 0")
                 self.respond(HTTPStatus.OK, '{"status":"ok"}', "application/json; charset=utf-8")
+                return
+            if target.path == "/login":
+                self.respond(HTTPStatus.OK, auth.login_page())
+                return
+            with connect() as conn:
+                permissions = auth.permissions(conn, self.token())
+            if not permissions:
+                self.redirect("/login")
+                return
+            if target.path in {"/samples/resume", "/samples/cover-letter"} and "portfolio:read" in permissions:
+                kind = target.path.rsplit("/", 1)[1]
+                path = self.sample_path(kind)
+                if path:
+                    self.respond(HTTPStatus.OK, path.read_bytes(), DOCUMENT_TYPES[".docx"], f"sample-{kind}.docx")
+                else:
+                    self.respond(HTTPStatus.NOT_FOUND, auth.frame("Sample unavailable", "<h1>Sample unavailable</h1>"))
+                return
+            if "jobs:private" not in permissions:
+                if target.path == "/" and "portfolio:read" in permissions:
+                    samples = [(kind, label) for kind, label in DOCUMENTS.items() if self.sample_path(kind)]
+                    self.respond(HTTPStatus.OK, auth.portfolio_page(samples))
+                else:
+                    self.respond(HTTPStatus.FORBIDDEN, auth.frame("Access denied", "<h1>Access denied</h1>"))
                 return
             if target.path == "/":
                 query = parse_qs(target.query)
@@ -465,10 +507,11 @@ class JobsHandler(BaseHTTPRequestHandler):
             title = "Document not found" if capture and capture[2] else "Capture not found"
             self.respond(HTTPStatus.NOT_FOUND, layout(title, f"<h1>{title}</h1>"))
         else:
-            self.respond(HTTPStatus.OK, body)
+            controls = f'<div class="session-controls">{auth.LOGOUT}</div>'
+            self.respond(HTTPStatus.OK, body.replace("</body>", controls + "</body>"))
 
     def do_POST(self):
-        if self.path not in {"/blacklist", "/title-blacklist", "/applied", "/excluded"}:
+        if self.path not in {"/blacklist", "/title-blacklist", "/applied", "/excluded", "/login", "/guest", "/logout"}:
             self.respond(HTTPStatus.NOT_FOUND, layout("Page not found", "<h1>Page not found</h1>"))
             return
         port = self.server.server_port
@@ -477,11 +520,33 @@ class JobsHandler(BaseHTTPRequestHandler):
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 8192:
+            if not 0 <= length <= 8192:
                 raise ValueError("Invalid form size.")
-            form = parse_qs(self.rfile.read(length).decode("utf-8"))
+            form = parse_qs(self.rfile.read(length).decode("utf-8"), max_num_fields=20)
             action = form.get("action", [""])[0]
             with connect() as conn:
+                if self.path == "/logout":
+                    auth.logout(conn, self.token())
+                    self.redirect("/login", "")
+                    return
+                if self.path in {"/login", "/guest"}:
+                    username = form.get("username", [""])[0].strip().lower()
+                    password = form.get("password", [""])[0]
+                    if self.path == "/guest":
+                        username, password = "guest", ""
+                    elif username != "william" or not 0 < len(password) <= 256:
+                        self.respond(HTTPStatus.UNAUTHORIZED, auth.login_page("Invalid username or password."))
+                        return
+                    token, status = auth.login(conn, username, password, self.token())
+                    if token:
+                        self.redirect("/", token)
+                    else:
+                        message = "Too many attempts. Try again in one minute." if status == 429 else "Invalid username or password."
+                        self.respond(status, auth.login_page(message))
+                    return
+                if "jobs:write" not in auth.permissions(conn, self.token()):
+                    self.respond(HTTPStatus.FORBIDDEN, auth.frame("Access denied", "<h1>Access denied</h1>"))
+                    return
                 if self.path == "/blacklist":
                     if action not in {"add", "remove"}:
                         raise ValueError("Invalid filter action.")
@@ -522,10 +587,7 @@ class JobsHandler(BaseHTTPRequestHandler):
             self.log_error("Database: %s", exc)
             self.respond(HTTPStatus.SERVICE_UNAVAILABLE, layout("Database unavailable", "<h1>Database unavailable</h1>"))
             return
-        self.send_response(HTTPStatus.SEE_OTHER)
-        self.send_header("Location", redirect)
-        self.send_header("Content-Length", "0")
-        self.end_headers()
+        self.redirect(redirect)
 
 
 class LocalJobsServer(ThreadingHTTPServer):

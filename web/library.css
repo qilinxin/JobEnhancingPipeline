@@ -291,3 +291,16 @@ progress.scoreline{appearance:none;display:block;width:100%;height:3px;border:0;
 .evidence-summary{display:block}.evidence-summary+.evidence-summary{margin-top:5px}
 .evidence-summary strong{font-weight:600}.evidence-summary.unverified strong{color:#92664c}
 .rubric-note{font-size:12px!important;color:var(--muted)!important;margin:15px 12px 0!important}
+
+.access-page { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.access-panel { width: min(100%, 520px); background: #fff; border: 1px solid #dbe4df; border-radius: 18px; padding: 32px; }
+.access-panel h1 { margin: 14px 0; }
+.access-form { display: grid; gap: 9px; margin: 20px 0 10px; }
+.access-form input { width: 100%; padding: 10px 12px; border: 1px solid #9fb4aa; border-radius: 8px; font: inherit; }
+.access-panel button, .session-controls button { background: #145344; color: white; border: 1px solid #145344; border-radius: 8px; padding: 8px 14px; cursor: pointer; font: inherit; }
+.access-panel .access-secondary { background: white; color: #145344; }
+.access-error { color: #942525; }
+.access-heading { display: flex; align-items: center; justify-content: space-between; }
+.demo-cards article { border: 1px solid #dbe4df; border-radius: 10px; padding: 12px 16px; margin: 10px 0; }
+.demo-cards h2 { font-size: 1.05rem; margin: 0; }
+.session-controls { position: fixed; z-index: 4; right: 20px; bottom: 20px; }
