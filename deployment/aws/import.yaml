@@ -1,0 +1,181 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Private staging and one-off PostgreSQL import for JobEnhancingPipeline
+Parameters:
+  WebImage:
+    Type: String
+  DatabaseHost:
+    Type: String
+  DatabaseMasterSecretArn:
+    Type: String
+  LogGroup:
+    Type: String
+Resources:
+  ArchiveBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireMigrationArchive
+            Status: Enabled
+            ExpirationInDays: 2
+  AdminPassword:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      GenerateSecretString:
+        PasswordLength: 28
+        ExcludePunctuation: true
+  AppPassword:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      GenerateSecretString:
+        PasswordLength: 32
+        ExcludePunctuation: true
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy'
+      Policies:
+        - PolicyName: ReadImportSecrets
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: [!Ref DatabaseMasterSecretArn, !Ref AdminPassword, !Ref AppPassword]
+  ArchiveRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ReadArchive
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub '${ArchiveBucket.Arn}/jobs.dump'
+  RestoreTask:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: job-enhancing-import
+      RequiresCompatibilities: [FARGATE]
+      RuntimePlatform:
+        CpuArchitecture: ARM64
+        OperatingSystemFamily: LINUX
+      NetworkMode: awsvpc
+      Cpu: '512'
+      Memory: '1024'
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      TaskRoleArn: !GetAtt ArchiveRole.Arn
+      Volumes:
+        - Name: archive
+      ContainerDefinitions:
+        - Name: fetch
+          Image: public.ecr.aws/aws-cli/aws-cli:latest
+          Essential: false
+          EntryPoint: [/bin/sh, -ec]
+          Command:
+            - !Sub 'aws s3 cp s3://${ArchiveBucket}/jobs.dump /archive/jobs.dump --no-progress && chmod 644 /archive/jobs.dump'
+          MountPoints:
+            - SourceVolume: archive
+              ContainerPath: /archive
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref LogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: import
+        - Name: restore
+          Image: public.ecr.aws/docker/library/postgres:17-bookworm
+          Essential: false
+          DependsOn:
+            - ContainerName: fetch
+              Condition: SUCCESS
+          EntryPoint: [/bin/sh, -ec]
+          Command:
+            - |
+              pg_restore --single-transaction --exit-on-error --no-owner --no-privileges --dbname="$PGDATABASE" /archive/jobs.dump
+              psql -v ON_ERROR_STOP=1 -c "INSERT INTO public.web_users(username, role) VALUES ('william','admin'), ('guest','guest')"
+          Environment:
+            - Name: PGHOST
+              Value: !Ref DatabaseHost
+            - Name: PGDATABASE
+              Value: resume_db
+            - Name: PGUSER
+              Value: postgres
+            - Name: PGSSLMODE
+              Value: require
+          Secrets:
+            - Name: PGPASSWORD
+              ValueFrom: !Sub '${DatabaseMasterSecretArn}:password::'
+          MountPoints:
+            - SourceVolume: archive
+              ContainerPath: /archive
+              ReadOnly: true
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref LogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: import
+        - Name: configure
+          Image: !Ref WebImage
+          Essential: true
+          DependsOn:
+            - ContainerName: restore
+              Condition: SUCCESS
+          Command: [python, -m, storage.migrate]
+          Environment:
+            - Name: PGHOST
+              Value: !Ref DatabaseHost
+            - Name: PGDATABASE
+              Value: resume_db
+            - Name: PGUSER
+              Value: postgres
+            - Name: PGSSLMODE
+              Value: require
+          Secrets:
+            - Name: PGPASSWORD
+              ValueFrom: !Sub '${DatabaseMasterSecretArn}:password::'
+            - Name: APP_DB_PASSWORD
+              ValueFrom: !Ref AppPassword
+            - Name: JOB_ADMIN_PASSWORD
+              ValueFrom: !Ref AdminPassword
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref LogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: import
+Outputs:
+  ArchiveBucket:
+    Value: !Ref ArchiveBucket
+  AdminPasswordArn:
+    Value: !Ref AdminPassword
+  AppPasswordArn:
+    Value: !Ref AppPassword
+  RestoreTask:
+    Value: !Ref RestoreTask
