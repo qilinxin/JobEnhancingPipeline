@@ -42,8 +42,7 @@ IDs correspond to files in `local/generated_documents/`.
 - Document generation: structured content planning, template editing, LibreOffice/Poppler rendering and model page-image checks run in the worker. See `CODEX_WORKERS.md` for full startup and verification commands.
 - Applicant data: still in ignored `local/resume/`; it has not moved to the
   database. Generated documents are mounted read-only into the web container.
-- Scheduling: unchanged in Codex. Starting Compose does not start a collection
-  run, call a model, submit applications or modify the current host database.
+- Scheduling: `./start_job.sh worker up` starts the Compose scheduler for the two daily Sydney time slots.
 
 ## Credentials and image contents
 

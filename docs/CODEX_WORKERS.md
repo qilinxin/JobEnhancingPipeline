@@ -20,7 +20,7 @@ The default `./start_job.sh` now dispatches to a one-shot Compose worker. The wo
 ./start_job.sh worker resume --run-id 70 --run-id 71 --date 2026-11-24
 ```
 
-The same PostgreSQL advisory lock covers host and container pipeline runs. `resume` refuses failed, active or cancelled collection batches. Successful previous model results and valid document pairs are reused. Raw logs can contain applicant inputs: inspect them privately under `local/worker_runs/<run>/pipeline.log`; the adjacent atomic `status.json` records start, finish, exit code and outcome. A failed source yields a partial/failure result while other sources proceed. Interrupted containers can leave an unfinished status file; inspect their saved database run IDs before manually resuming. This is a batch worker, not a new recurring scheduler.
+The same PostgreSQL advisory lock covers host and container pipeline runs. `resume` refuses failed, active or cancelled collection batches. Successful previous model results and valid document pairs are reused. Raw logs can contain applicant inputs: inspect them privately under `local/worker_runs/<run>/pipeline.log`; the adjacent atomic `status.json` records start, finish, exit code and outcome. A failed source yields a partial/failure result while other sources proceed. Interrupted containers can leave an unfinished status file; inspect their saved database run IDs before manually resuming. The scheduler invokes this same batch worker entry point.
 
 ## Browser state and access
 
@@ -44,7 +44,7 @@ Worker/browser services use Compose's `pipeline` profile. `services up` starts o
 
 ## Scheduling and cloud boundary
 
-Existing external schedule times/configuration are unchanged. Its existing `./start_job.sh` invocation now dispatches into the container workflow. The Docker daemon must be running. Moving the schedule itself into AWS remains separate work; do not run a second recurring scheduler in parallel.
+The Compose scheduler starts with `./start_job.sh worker up`. It runs the same worker at 08:30 and 15:30 Australia/Sydney, including daylight saving changes. It records each attempted slot in the private run mount to prevent duplicate dispatch after a restart. Missed slots are skipped. Check progress with `docker compose --profile pipeline logs scheduler`. Keep Docker running for scheduled execution.
 
 Official references: [CLI non-interactive execution](https://learn.chatgpt.com/docs/non-interactive-mode), [headless authentication and auth-cache copying](https://learn.chatgpt.com/docs/auth), [Playwright Docker runtime](https://playwright.dev/python/docs/docker), [LinkedIn guest search](https://www.linkedin.com/help/linkedin/answer/a529131).
 
