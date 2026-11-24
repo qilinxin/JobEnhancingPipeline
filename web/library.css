@@ -202,7 +202,17 @@ h1{font-size:27px}
 }
 .status-buttons button:not(:disabled):hover { filter: brightness(.95); }
 .status-buttons button:focus-visible { outline: 2px solid #185d49; outline-offset: 2px; }
-.status-buttons button:disabled { opacity: 1; cursor: default; }
+.status-buttons button:disabled {
+  opacity: 1;
+  cursor: default;
+  background-color: rgb(189 221 200 / 55%);
+  border-color: rgb(112 158 130 / 55%);
+  background-clip: padding-box;
+}
+.status-buttons > button:last-child:disabled {
+  background-color: rgb(236 195 190 / 55%);
+  border-color: rgb(190 130 126 / 55%);
+}
 
 .documentlinks{display:flex;gap:8px;align-items:center;font-size:12px;color:#47765b;margin-left:4px}
 .documentlinks a{text-decoration:underline;text-underline-offset:3px}
