@@ -382,7 +382,7 @@ def sample_match_page(job, *, guest, history, samples=()):
         for kind, label in samples
     )
     reference = (f'<a href="{html(job["source_url"])}" target="_blank" rel="noopener noreferrer">'
-                 f'View reference posting on {html(job["source_label"])} ↗</a>')
+                 'View original posting ↗</a>')
     download_panel = f'<nav class="detail-links" aria-label="Sample resources">{reference}{downloads}</nav>'
     return render_shell("Sample match", f"""<div class="workspace-page detail">
 <a class="back" href="/sample">‹ Back to sample matches</a>
