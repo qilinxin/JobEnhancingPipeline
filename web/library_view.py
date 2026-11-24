@@ -39,6 +39,8 @@ def render_shell(title, body, *, active='jobs', history='', script=False, guest=
             ('titles', '/title-blacklist', 'Title filters', 'sliders'),
         )
     )
+    if guest or active == 'jobs':
+        history = '<a class="day" href="/sample"><span>Sample match</span></a>' + history
     history = f'<div class="eyebrow">Capture history</div><nav class="dates" aria-label="Capture dates">{history}</nav>' if history else ''
     scripts = '<script src="/library.js" defer></script>' if script else ''
     mobile_nav = '<nav class="mobile-nav" aria-label="Workspace navigation">' + navigation + '</nav>'
@@ -118,6 +120,9 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
     navigation = []
     for value, label in (('', 'Captured jobs'), ('applied', 'Applied'), ('excluded', 'Excluded')):
         active = current == value and not keyword
+        if guest and value:
+            navigation.append(f'<span class="tab" aria-disabled="true">{label}</span>')
+            continue
         navigation.append(f'<a class="tab" href="{safe(view_url(value))}"{ " aria-current=page" if active else ""}>{label}</a>')
     clear = f'<a class="clearsearch" href="{safe(view_url())}">Clear search for “{safe(keyword)}”</a>' if keyword else ''
     empty = '<p class="empty">No jobs match this view. Choose another capture date or search across all dates.</p>' if not rows else ''
@@ -129,17 +134,10 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
 <nav class="tabsbar" aria-label="Job status">{navigation[0]}<button class="tab" id="shortlist" aria-pressed="false">75+ matches <small>{strong}</small></button>{''.join(navigation[1:])}<span class="sort">Sorted by <strong>best match ↓</strong></span></nav>
 <div class="listmeta"><strong id="showing">{len(rows)} opportunities</strong><span class="local-filter-note">Source and score filters apply to this view</span></div><section class="list" aria-label="Job list">{''.join(cards)}{empty}<p class="empty" id="filteredEmpty" hidden>No jobs match these filters. Try another source or match score.</p></section><footer class="footer"><span class="hint">{date_label}</span><button class="reset" id="resetFilters">Reset filters</button></footer>'''
     if guest:
-        # Preserve the same controls and spacing without emitting interactive routes.
-        body = re.sub(r'<form\b[^>]*>', '<div class="job-search">', body)
-        body = body.replace('</form>', '</div>')
-        body = re.sub(r'<(button|input|select)\b', r'<\1 disabled', body)
-        body = re.sub(r'<a (.*?) href="[^"]*"(.*?)>(.*?)</a>',
-                      r'<span \1\2 aria-disabled="true">\3</span>', body)
-        history = re.sub(r'<a (.*?) href="[^"]*"(.*?)>(.*?)</a>',
-                         r'<span \1\2 aria-disabled="true">\3</span>', ''.join(links))
+        body = body.replace('title, company or technology', 'title, location or technology')
         downloads = ''.join(f'<a href="/samples/{safe(kind)}">{safe(label)} template</a>'
                             for kind, label in samples)
         if downloads:
             body += f'<div class="toolbar documentlinks">{downloads}</div>'
-        return render_shell(heading, body, history=history, guest=True)
+        return render_shell(heading, body, history=''.join(links), script=True, guest=True)
     return render_shell(heading, body, history=''.join(links), script=True)

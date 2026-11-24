@@ -22,7 +22,7 @@ from storage.blacklist import set_blacklisted
 from storage.metadata import posting_fields
 from storage.postgres import connect
 from storage.title_blacklist import TITLE_ALLOWED, set_title_keyword
-from scoring.requirements import CATEGORY_LABELS, LEVELS
+from scoring.requirements import CATEGORY_LABELS, LEVELS, calculate_requirements
 from storage.visibility import CLIENT_DELIVERY_PENALTY, DISPLAY_SCORE, SYDNEY, VISIBLE_CAPTURES
 
 STYLESHEET = LIBRARY_CSS
@@ -222,7 +222,12 @@ def list_jobs(conn, selected_date, *, show_applied=False, show_excluded=False, k
         )
         dates = cur.fetchall()
         day = selected_date or (dates[0]["day"] if dates else datetime.now(SYDNEY).date())
-        if keyword:
+        if keyword and guest:
+            job_filter = f"""{status_filter}
+                AND strpos(lower(concat_ws(' ', c.title, c.city, c.location,
+                    array_to_string(c.key_technologies, ' '))), lower(%s)) > 0"""
+            job_params = (*status_params, keyword)
+        elif keyword:
             job_filter = f"""NOT c.company_blacklisted AND {TITLE_ALLOWED}
                 AND strpos(lower(concat_ws(' ', c.title, c.company, c.city, c.location,
                     array_to_string(c.key_technologies, ' '), c.description)), lower(%s)) > 0"""
@@ -354,6 +359,44 @@ def job_detail(conn, capture_id):
 </div>""", history=detail_capture_history(conn, row["captured_at"].astimezone(SYDNEY).date()))
 
 
+def sample_match_page(*, guest):
+    examples = (
+        ("Java / Spring Boot", "technical", 3, 3, "Java and Spring Boot API development",
+         "Built and maintained Spring Boot APIs for a treasury platform.",
+         "Direct evidence of production backend delivery."),
+        ("SQL", "technical", 3, 3, "SQL and relational databases",
+         "Used SQL to diagnose production issues and supported a database migration.",
+         "Direct evidence of troubleshooting and database work."),
+        ("Kafka", "technical", 3, 0, "Hands-on Kafka development", "",
+         "No verified Kafka delivery example for this sample."),
+        ("End-to-end delivery", "experience", 3, 3, "Deliver changes from design through release",
+         "Defined interfaces, coordinated UAT and supported releases.",
+         "Evidence covers design, validation and release."),
+        ("Financial systems", "domain", 3, 3, "Financial services application experience",
+         "Worked on treasury and asset-backed securities systems.",
+         "The domain aligns with the role."),
+        ("Cloud operations", "preferred", 3, 2, "Production cloud operations",
+         "Built Kubernetes monitoring and load-test tooling as an intern.",
+         "Relevant hands-on exposure, with partial credit for the production requirement."),
+    )
+    items = [dict(name=name, category=category, required_level=required, evidence_level=evidence,
+                  jd_quote=requirement, resume_quote=proof, explanation=explanation)
+             for name, category, required, evidence, requirement, proof, explanation in examples]
+    score, ledger, _ = calculate_requirements(
+        items, "\n".join(item["jd_quote"] for item in items),
+        "\n".join(item["resume_quote"] for item in items),
+    )
+    return render_shell("Sample match", f"""<a class="back" href="/">‹ Back to captured jobs</a>
+<div class="heading"><div><div class="overline">Illustrative role</div>
+<h1>Senior Java Engineer · Financial Platforms</h1>
+<p class="subtitle">An original example scored with the same requirement rules as the pipeline.</p></div>
+<div class="stat feature"><strong>{score:.2f}</strong><span>match score / 100</span></div></div>
+<section class="detail-card"><h2>Match detail</h2>
+<p>Each requirement earns credit in proportion to the verified evidence level, capped at its full weight.
+This example has no hiring-model deduction.</p>{format_requirement_ledger(ledger)}</section>""",
+                        guest=guest)
+
+
 class JobsHandler(BaseHTTPRequestHandler):
     def respond(self, status, body, content_type="text/html; charset=utf-8", filename=None):
         data = body.encode("utf-8") if isinstance(body, str) else body
@@ -423,16 +466,15 @@ class JobsHandler(BaseHTTPRequestHandler):
                 else:
                     self.respond(HTTPStatus.NOT_FOUND, auth.frame("Sample unavailable", "<h1>Sample unavailable</h1>"))
                 return
-            if "jobs:private" not in permissions:
-                if target.path == "/" and "portfolio:read" in permissions:
-                    samples = [(kind, label) for kind, label in DOCUMENTS.items() if self.sample_path(kind)]
-                    with connect() as conn:
-                        body = list_jobs(conn, None, guest=True, samples=samples)
-                    self.respond(HTTPStatus.OK, body.replace(
-                        "</body>", f'<div class="session-controls">{auth.LOGOUT}</div></body>'
-                    ))
-                else:
-                    self.respond(HTTPStatus.FORBIDDEN, auth.frame("Access denied", "<h1>Access denied</h1>"))
+            guest = "jobs:private" not in permissions
+            if target.path == "/sample" and "portfolio:read" in permissions:
+                body = sample_match_page(guest=guest)
+                self.respond(HTTPStatus.OK, body.replace(
+                    "</body>", f'<div class="session-controls">{auth.LOGOUT}</div></body>'
+                ))
+                return
+            if guest and (target.path != "/" or "portfolio:read" not in permissions):
+                self.respond(HTTPStatus.FORBIDDEN, auth.frame("Access denied", "<h1>Access denied</h1>"))
                 return
             if target.path == "/":
                 query = parse_qs(target.query)
@@ -449,8 +491,11 @@ class JobsHandler(BaseHTTPRequestHandler):
                     self.respond(HTTPStatus.BAD_REQUEST, layout("Invalid date", "<h1>Invalid date</h1>"))
                     return
                 with connect() as conn:
-                    body = list_jobs(conn, selected_date, show_applied=not keyword and query.get("applied") == ["1"],
-                                     show_excluded=not keyword and query.get("excluded") == ["1"], keyword=keyword)
+                    body = list_jobs(conn, selected_date, show_applied=not guest and not keyword and query.get("applied") == ["1"],
+                                     show_excluded=not guest and not keyword and query.get("excluded") == ["1"],
+                                     keyword=keyword, guest=guest,
+                                     samples=[(kind, label) for kind, label in DOCUMENTS.items()
+                                              if guest and self.sample_path(kind)])
             elif target.path == "/blacklist":
                 with connect() as conn:
                     body = company_blacklist(conn)
