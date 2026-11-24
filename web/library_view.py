@@ -55,7 +55,7 @@ def render_shell(title, body, *, active='jobs', history='', script=False, guest=
     workspace_label = 'Guest preview' if guest else 'Personal workspace'
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{safe(title)} · Job Library</title><link rel="stylesheet" href="/library.css">{scripts}</head><body>
 <aside class="sidebar"><a href="/" class="brand"><span class="brandmark">JL</span>Job Library</a>{navigation}{history}<div class="sidebarfooter">{footer}</div></aside>
-<div class="shell"><header class="topbar"><div class="breadcrumb"><a href="/">Workspace</a><span>/</span><strong>{safe(title)}</strong></div><a href="/" class="mobilebrand"><span class="brandmark">JL</span>Job Library</a><span class="workspace-label">{workspace_label}</span></header>{mobile_nav}<main>{body}</main></div></body></html>'''
+<div class="shell"><header class="topbar"><div class="breadcrumb"><a href="/">Workspace</a><span>/</span><strong>{safe(title)}</strong></div><a href="/" class="mobilebrand"><span class="brandmark">JL</span>Job Library</a><div class="topbar-session"><span class="workspace-label">{workspace_label}</span><!-- session-controls --></div></header>{mobile_nav}<main>{body}</main></div></body></html>'''
 
 
 def render_library(rows, dates, day, *, show_applied=False, show_excluded=False, keyword='', guest=False, samples=(), demo=False, history_override=None):

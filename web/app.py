@@ -490,7 +490,7 @@ class JobsHandler(BaseHTTPRequestHandler):
                         body = sample_match_page(sample_job(slug), guest=guest,
                                                  history=detail_capture_history(conn), samples=samples)
                 self.respond(HTTPStatus.OK, body.replace(
-                    "</body>", f'<div class="session-controls">{auth.LOGOUT}</div></body>'
+                    "<!-- session-controls -->", f'<div class="session-controls">{auth.LOGOUT}</div>'
                 ))
                 return
             if guest and (target.path not in {"/", "/title-blacklist"} or "portfolio:read" not in permissions):
@@ -577,7 +577,7 @@ class JobsHandler(BaseHTTPRequestHandler):
             self.respond(HTTPStatus.NOT_FOUND, layout(title, f"<h1>{title}</h1>"))
         else:
             controls = f'<div class="session-controls">{auth.LOGOUT}</div>'
-            self.respond(HTTPStatus.OK, body.replace("</body>", controls + "</body>"))
+            self.respond(HTTPStatus.OK, body.replace("<!-- session-controls -->", controls))
 
     def do_POST(self):
         if self.path not in {"/blacklist", "/title-blacklist", "/applied", "/excluded", "/login", "/guest", "/logout"}:
