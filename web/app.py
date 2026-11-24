@@ -162,7 +162,7 @@ def company_blacklist(conn):
   <button name="action" value="add">Add company</button>
 </form>
 {f'<ul class="blacklist-companies">{companies}</ul>' if companies else '<p>No company filters have been added.</p>'}
-""")
+""", history=detail_capture_history(conn))
 
 
 def title_blacklist(conn, *, guest=False):
@@ -174,7 +174,7 @@ def title_blacklist(conn, *, guest=False):
 <h1>Title filters</h1>
 <p>Matching job titles are skipped during collection and hidden from the Job Library.</p>
 {rules}
-""", active="titles", guest=True)
+""", active="titles", guest=True, history=detail_capture_history(conn))
     items = "".join(
         f"""<li><strong>{html(keyword)}</strong>
 <form action="/title-blacklist" method="post">
@@ -191,7 +191,7 @@ def title_blacklist(conn, *, guest=False):
   <button name="action" value="add">Add keyword</button>
 </form>
 {f'<ul class="blacklist-companies">{items}</ul>' if items else '<p>No title filters have been added.</p>'}
-""")
+""", history=detail_capture_history(conn))
 
 
 def status_buttons(row, *, keyword=""):
@@ -264,8 +264,8 @@ def list_jobs(conn, selected_date, *, show_applied=False, show_excluded=False, k
                           show_excluded=show_excluded, keyword=keyword, guest=guest, samples=samples)
 
 
-def detail_capture_history(conn, selected_day):
-    """Keep the default capture-date navigation available from a job detail."""
+def detail_capture_history(conn, selected_day=None):
+    """Keep the default capture-date navigation available throughout the workspace."""
     rows = conn.execute(
         f"""SELECT (c.captured_at AT TIME ZONE %s)::date AS day,
                    count(DISTINCT c.job_id) FILTER (
@@ -367,7 +367,7 @@ def job_detail(conn, capture_id):
 </div>""", history=detail_capture_history(conn, row["captured_at"].astimezone(SYDNEY).date()))
 
 
-def sample_match_page(*, guest):
+def sample_match_page(*, guest, history):
     examples = (
         ("Java / Spring Boot", "technical", 3, 3, "Java and Spring Boot API development",
          "Built and maintained Spring Boot APIs for a treasury platform.",
@@ -402,7 +402,7 @@ def sample_match_page(*, guest):
 <section class="detail-card"><h2>Match detail</h2>
 <p>Each requirement earns credit in proportion to the verified evidence level, capped at its full weight.
 This example has no hiring-model deduction.</p>{format_requirement_ledger(ledger)}</section>""",
-                        guest=guest)
+                        guest=guest, history=history)
 
 
 class JobsHandler(BaseHTTPRequestHandler):
@@ -476,7 +476,8 @@ class JobsHandler(BaseHTTPRequestHandler):
                 return
             guest = "jobs:private" not in permissions
             if target.path == "/sample" and "portfolio:read" in permissions:
-                body = sample_match_page(guest=guest)
+                with connect() as conn:
+                    body = sample_match_page(guest=guest, history=detail_capture_history(conn))
                 self.respond(HTTPStatus.OK, body.replace(
                     "</body>", f'<div class="session-controls">{auth.LOGOUT}</div></body>'
                 ))

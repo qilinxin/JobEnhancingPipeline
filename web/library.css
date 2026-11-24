@@ -210,7 +210,7 @@ h1{font-size:27px}
 .scoreline i{width:var(--score)}
 .navitem:hover,.day:hover{background:#f0f4f1}
 .sidebarfooter a{display:block;color:#557b64;padding-block:4px}
-.dates{max-height:45vh;overflow:auto}
+.dates{flex-shrink:0;max-height:45vh;overflow:auto}
 .brand{white-space:nowrap}
 .job-search{display:flex;flex:1;gap:8px;max-width:630px}
 .job-search .search{min-width:0;max-width:none}
