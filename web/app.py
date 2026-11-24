@@ -515,8 +515,24 @@ class JobsHandler(BaseHTTPRequestHandler):
             self.respond(HTTPStatus.NOT_FOUND, layout("Page not found", "<h1>Page not found</h1>"))
             return
         port = self.server.server_port
-        if self.headers.get("Origin") not in getattr(self.server, "public_origins", public_origins(port, [])):
-            self.respond(HTTPStatus.FORBIDDEN, layout("Request rejected", "<h1>Open Job Library to make changes.</h1>"))
+        origins = getattr(self.server, "public_origins", public_origins(port, []))
+        origin = self.headers.get("Origin")
+        fetch_site = self.headers.get("Sec-Fetch-Site")
+        # An already-open page can suppress Origin through its referrer policy.
+        # Use the browser's same-origin assertion only on a configured host.
+        trusted_hosts = {urlsplit(value).netloc for value in origins}
+        same_origin_form = (
+            origin in (None, "null")
+            and fetch_site == "same-origin"
+            and self.headers.get("Host") in trusted_hosts
+        )
+        if (origin not in origins and not same_origin_form) or fetch_site == "cross-site":
+            if self.path in {"/login", "/guest"}:
+                self.respond(HTTPStatus.FORBIDDEN, auth.login_page(
+                    "The browser blocked this sign-in request. Open Job Library directly in a browser tab and try again."
+                ))
+            else:
+                self.respond(HTTPStatus.FORBIDDEN, layout("Request rejected", "<h1>Open Job Library to make changes.</h1>"))
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
