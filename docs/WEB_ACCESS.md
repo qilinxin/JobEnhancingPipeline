@@ -9,3 +9,5 @@ Optional demo downloads use the exact files `local/public_samples/resume.docx` a
 Before public deployment, terminate HTTPS at the ingress, set `JOB_SECURE_COOKIE=1`, and give the web server the exact HTTPS browser origin via `PUBLIC_ORIGINS` (override the local Compose environment on the target). Keep the service and database behind private networking and disable caching for authenticated pages and downloads. For public operations, add ingress rate limits and use distinct database credentials for worker and web services. The local Compose stack uses the existing shared limited database login. Access to captured job data remains gated by the web application's database-backed role checks.
 
 HTTP access on the local development ports intentionally allows a non-Secure cookie for loopback development. The migration ledger includes `add_web_auth.sql` and stores the roles, permissions and session records in PostgreSQL.
+
+The native and Compose web entry points use separate session cookie names because browser cookies are scoped to the hostname, not the port. Use the same hostname throughout a signed-in visit.

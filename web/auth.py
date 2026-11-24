@@ -2,12 +2,15 @@
 import hashlib
 from html import escape
 from http.cookies import CookieError, SimpleCookie
+import os
 import re
 import secrets
 
 from storage.passwords import verify_password
 
-COOKIE_NAME = "job_session"
+COOKIE_NAME = os.environ.get("JOB_SESSION_COOKIE", "job_session")
+if not re.fullmatch(r"[A-Za-z0-9_-]+", COOKIE_NAME):
+    raise ValueError("Invalid JOB_SESSION_COOKIE name.")
 LOGOUT = '<form method="post" action="/logout"><button type="submit">Sign out</button></form>'
 
 

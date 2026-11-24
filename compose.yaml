@@ -51,6 +51,7 @@ services:
       PGDATABASE: resume_db
       PGUSER: resume_app
       PGPASSWORD_FILE: /run/secrets/db_app_password
+      JOB_SESSION_COOKIE: job_container_session
       JOB_SECURE_COOKIE: "${JOB_SECURE_COOKIE:-0}"
       PUBLIC_ORIGINS: "http://127.0.0.1:${CONTAINER_WEB_PORT:-8768},http://localhost:${CONTAINER_WEB_PORT:-8768}"
     secrets:
