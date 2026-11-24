@@ -180,9 +180,29 @@ h1{font-size:27px}
 .actions form{margin:0}
 .actions .status-buttons{display:grid;gap:7px}
 .actions button{width:100%}
-.actions form:first-child button{height:32px;border:1px solid #cddfd2;border-radius:6px;background:#f0f6f1;color:#386449;font-size:13px;font-weight:600}
-.actions form:last-child button{border:0;background:none;color:#7b8d80;font-size:13px;padding:5px}
-.actions button:hover{filter:brightness(.96)}
+.status-buttons button {
+  min-height: 36px;
+  min-width: 116px;
+  padding: 7px 14px;
+  border: 1px solid #aecfbb;
+  border-radius: 8px;
+  background: #e8f4ed;
+  color: #205b40;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.status-buttons form:last-child button,
+.status-buttons > button:last-child {
+  border-color: #e5c4c0;
+  background: #fff5f3;
+  color: #8b3834;
+}
+.status-buttons button:not(:disabled):hover { filter: brightness(.95); }
+.status-buttons button:focus-visible { outline: 2px solid #185d49; outline-offset: 2px; }
+.status-buttons button:disabled { opacity: .55; cursor: default; }
+
 .documentlinks{display:flex;gap:8px;align-items:center;font-size:12px;color:#47765b;margin-left:4px}
 .documentlinks a{text-decoration:underline;text-underline-offset:3px}
 .source{white-space:nowrap}
@@ -222,8 +242,6 @@ h1{font-size:27px}
 .score strong{font-size:23px}
 .score small{font-size:7px}
 .actions .status-buttons{display:flex;gap:12px}
-.actions form:first-child button{min-width:115px}
-.actions form:last-child button{min-width:70px}
 .actions{display:flex}
 .job-search{flex-basis:100%}
 .job-search .search{min-width:0}
@@ -263,8 +281,8 @@ progress.scoreline{appearance:none;display:block;width:100%;height:3px;border:0;
 .document-pending{font-size:14px;color:var(--muted);padding:8px}
 .workspace-page .status-buttons{display:flex;gap:10px;margin:20px 0 28px}
 .workspace-page form{margin:0}
-.workspace-page button{border:1px solid #cddfd2;border-radius:7px;background:var(--light);color:var(--green);padding:10px 15px;font-weight:600;font-size:14px}
-.workspace-page button:hover{background:#dcebe2}
+.workspace-page button:not(.applied-button){border:1px solid #cddfd2;border-radius:7px;background:var(--light);color:var(--green);padding:10px 15px;font-weight:600;font-size:14px}
+.workspace-page button:not(.applied-button):hover{background:#dcebe2}
 .description{background:#fff;border:1px solid var(--line);border-radius:12px;padding:28px;margin-top:18px}
 .description p{color:#53685e;line-height:1.8}
 .prewrap{white-space:pre-wrap;font-size:16px;line-height:1.85;color:#40594c}
