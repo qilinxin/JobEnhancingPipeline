@@ -16,7 +16,7 @@ from psycopg.rows import dict_row
 
 from documents.files import DOCUMENT_TYPES, document_file
 from web import auth
-from web.library_view import render_shell, render_library, render_guest_library, CSS as LIBRARY_CSS, SCRIPT as LIBRARY_SCRIPT
+from web.library_view import render_shell, render_library, CSS as LIBRARY_CSS, SCRIPT as LIBRARY_SCRIPT
 from collector.job_boards import source_for_url
 from storage.blacklist import set_blacklisted
 from storage.metadata import posting_fields
@@ -206,7 +206,7 @@ def status_buttons(row, *, keyword=""):
     return f'<div class="status-buttons">{"".join(buttons)}</div>'
 
 
-def list_jobs(conn, selected_date, *, show_applied=False, show_excluded=False, keyword=""):
+def list_jobs(conn, selected_date, *, show_applied=False, show_excluded=False, keyword="", guest=False, samples=()):
     status_filter = (
         "j.excluded_at IS NOT NULL" if show_excluded else
         f"j.excluded_at IS NULL AND (j.applied_at IS NOT NULL) = %s AND {VISIBLE_CAPTURES}"
@@ -248,7 +248,7 @@ def list_jobs(conn, selected_date, *, show_applied=False, show_excluded=False, k
         )
         rows = cur.fetchall()
     return render_library(rows, dates, day, show_applied=show_applied,
-                          show_excluded=show_excluded, keyword=keyword)
+                          show_excluded=show_excluded, keyword=keyword, guest=guest, samples=samples)
 
 
 def detail_capture_history(conn, selected_day):
@@ -427,19 +427,7 @@ class JobsHandler(BaseHTTPRequestHandler):
                 if target.path == "/" and "portfolio:read" in permissions:
                     samples = [(kind, label) for kind, label in DOCUMENTS.items() if self.sample_path(kind)]
                     with connect() as conn:
-                        rows = conn.execute(f"""
-                            SELECT c.title,
-                                   COALESCE(UPPER(SUBSTRING(
-                                       split_part(regexp_replace(
-                                           replace(btrim(COALESCE(c.company, '')), c.title, ''), '^[[:space:]]+', ''
-                                       ), '•', 1) FROM '[[:alnum:]]')), '—'),
-                                   {DISPLAY_SCORE}
-                            FROM public.linkedin_job_captures c
-                            WHERE {VISIBLE_CAPTURES}
-                            ORDER BY c.captured_at DESC, c.id DESC
-                            LIMIT 100
-                        """).fetchall()
-                    body = render_guest_library(rows, samples)
+                        body = list_jobs(conn, None, guest=True, samples=samples)
                     self.respond(HTTPStatus.OK, body.replace(
                         "</body>", f'<div class="session-controls">{auth.LOGOUT}</div></body>'
                     ))

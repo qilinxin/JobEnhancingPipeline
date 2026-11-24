@@ -44,7 +44,8 @@ def render_shell(title, body, *, active='jobs', history='', script=False, guest=
     mobile_nav = '<nav class="mobile-nav" aria-label="Workspace navigation">' + navigation + '</nav>'
     footer = '<strong>Guest preview</strong>' if guest else '<strong>Private job workspace</strong><a href="https://www.seek.com.au/java-software-engineer-jobs" target="_blank" rel="noopener">Search SEEK ↗</a><a href="https://au.indeed.com/jobs?q=Java+Software+Engineer" target="_blank" rel="noopener">Search Indeed ↗</a>'
     if guest:
-        navigation = '<span class="navitem active" aria-current="page">Captured jobs</span>'
+        navigation = re.sub(r'<a (.*?) href="[^"]*"(.*?)>(.*?)</a>',
+                            r'<span \1\2 aria-disabled="true">\3</span>', navigation)
         mobile_nav = ''
     workspace_label = 'Guest preview' if guest else 'Personal workspace'
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{safe(title)} · Job Library</title><link rel="stylesheet" href="/library.css">{scripts}</head><body>
@@ -52,7 +53,7 @@ def render_shell(title, body, *, active='jobs', history='', script=False, guest=
 <div class="shell"><header class="topbar"><div class="breadcrumb"><a href="/">Workspace</a><span>/</span><strong>{safe(title)}</strong></div><a href="/" class="mobilebrand"><span class="brandmark">JL</span>Job Library</a><span class="workspace-label">{workspace_label}</span></header>{mobile_nav}<main>{body}</main></div></body></html>'''
 
 
-def render_library(rows, dates, day, *, show_applied=False, show_excluded=False, keyword=''):
+def render_library(rows, dates, day, *, show_applied=False, show_excluded=False, keyword='', guest=False, samples=()):
     def view_url(view='', capture_day=day):
         query = {'date': capture_day.isoformat()}
         if view: query[view] = '1'
@@ -76,6 +77,9 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
         company = next((line.strip() for line in (company or '').splitlines() if line.strip() and line.strip() != row['title']), 'Company not stated')
         company = unescape(company)
         initials = ''.join(part[0] for part in re.findall(r'\w+', company)[:2]).upper()
+        if guest:
+            company = initials[:1] or '—'
+            initials = company
         url = row['canonical_url']
         source = 'Indeed' if url.startswith('urn:manual:indeed:') else source_for_url(url) or 'LinkedIn'
         score = row['display_score']
@@ -84,6 +88,10 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
         docs = {kind: document_file(row['id'], kind) for kind in ('resume', 'cover-letter')}
         complete = all(docs.values()); ready += int(complete)
         document_links = ''.join(f'<a href="/captures/{row["id"]}/download/{kind}">{label}</a>' for kind, label in (('resume','Resume'), ('cover-letter','Cover letter')) if docs[kind])
+        if guest:
+            document_links = 'Documents ready' if complete else ''
+        title = safe(row['title'])
+        title_markup = title if guest else f'<a href="/captures/{row["id"]}">{title}</a>'
         model = {'In-house':'In-house', 'Client delivery':'Outsourced'}.get(row['reviewed_delivery_model'], 'Unconfirmed') if row['delivery_reviewed_at'] else 'Pending review'
         mode_match = re.search(r'\b(hybrid|remote|on[ -]site)\b', location or '', re.I)
         city = row['city'] or location or 'Location not stated'
@@ -92,13 +100,17 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
         tags = ''.join(f'<span class="tag">{safe(t)}</span>' for t in (row['key_technologies'] or []))
         forms = []
         for status in ('applied', 'excluded'):
+            if guest:
+                label = 'Mark applied' if status == 'applied' else 'Exclude'
+                forms.append(f'<button type="button" disabled>{label}</button>')
+                continue
             marked = row[f'{status}_at'] is not None
             label = ('Undo applied' if marked else 'Mark applied') if status == 'applied' else ('Restore' if marked else 'Exclude')
             search_field = f'<input type="hidden" name="q" value="{safe(keyword)}">' if keyword else ''
             forms.append(f'<form action="/{status}" method="post"><input type="hidden" name="capture_id" value="{row["id"]}">{search_field}<button name="action" value="{ "unmark" if marked else "mark"}" aria-label="{safe(label)}: {safe(row["title"])}">{label}</button></form>')
         cards.append(f'''<article class="jobrow" data-source="{safe(source)}" data-score="{score_number}">
 <div class="jobmain"><div class="companyicon" aria-hidden="true">{safe(initials)}</div><div class="jobinfo">
-<h2 class="jobtitle"><a href="/captures/{row['id']}">{safe(row['title'])}</a></h2>
+<h2 class="jobtitle">{title_markup}</h2>
 <div class="companyline"><span>{safe(company)}</span><span class="dot">·</span><span>{safe(city)}{safe(mode)}</span><span class="source{ ' linkedin' if source == 'LinkedIn' else ''}">{safe(source)}</span>{captured}</div>
 <div class="tags">{tags}<span class="type"><i></i>{model}</span><span class="documentlinks">{document_links or 'Documents not generated'}</span></div></div></div>
 <div class="score{ ' pending' if score is None else ''}" aria-label="Match score: {score_text}"><strong>{score_text}</strong><small>{'PENDING' if score is None else 'MATCH SCORE'}</small><progress class="scoreline" max="100" value="{max(0,min(100,score_number))}" aria-label="Match score progress"></progress></div>
@@ -116,30 +128,18 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
 <div class="toolbar"><form class="job-search" method="get" action="/" role="search"><label class="search"><span class="searchlabel">Search all capture dates</span>{icon('search')}<input name="q" type="search" maxlength="200" value="{safe(keyword)}" placeholder="Search all dates: title, company or technology…"></label><button class="searchbutton">Search</button></form><select id="source" class="select" aria-label="Filter source"><option value="all">All sources</option><option>SEEK</option><option>LinkedIn</option><option>Indeed</option></select><select id="minimum" class="select" aria-label="Minimum match score"><option value="-1">Any score</option><option value="75">75+ matches</option><option value="85">85+ matches</option></select><div class="viewtoggle" aria-label="List density"><button id="comfortable" aria-label="Comfortable layout" aria-pressed="true">{icon('grid')}</button><button id="compact" aria-label="Compact layout" aria-pressed="false">{icon('list')}</button></div></div>{clear}
 <nav class="tabsbar" aria-label="Job status">{navigation[0]}<button class="tab" id="shortlist" aria-pressed="false">75+ matches <small>{strong}</small></button>{''.join(navigation[1:])}<span class="sort">Sorted by <strong>best match ↓</strong></span></nav>
 <div class="listmeta"><strong id="showing">{len(rows)} opportunities</strong><span class="local-filter-note">Source and score filters apply to this view</span></div><section class="list" aria-label="Job list">{''.join(cards)}{empty}<p class="empty" id="filteredEmpty" hidden>No jobs match these filters. Try another source or match score.</p></section><footer class="footer"><span class="hint">{date_label}</span><button class="reset" id="resetFilters">Reset filters</button></footer>'''
+    if guest:
+        # Preserve the same controls and spacing without emitting interactive routes.
+        body = re.sub(r'<form\b[^>]*>', '<div class="job-search">', body)
+        body = body.replace('</form>', '</div>')
+        body = re.sub(r'<(button|input|select)\b', r'<\1 disabled', body)
+        body = re.sub(r'<a (.*?) href="[^"]*"(.*?)>(.*?)</a>',
+                      r'<span \1\2 aria-disabled="true">\3</span>', body)
+        history = re.sub(r'<a (.*?) href="[^"]*"(.*?)>(.*?)</a>',
+                         r'<span \1\2 aria-disabled="true">\3</span>', ''.join(links))
+        downloads = ''.join(f'<a href="/samples/{safe(kind)}">{safe(label)} template</a>'
+                            for kind, label in samples)
+        if downloads:
+            body += f'<div class="toolbar documentlinks">{downloads}</div>'
+        return render_shell(heading, body, history=history, guest=True)
     return render_shell(heading, body, history=''.join(links), script=True)
-
-
-def render_guest_library(rows, samples):
-    cards = []
-    for title, initial, score in rows:
-        number = float(score) if score is not None else 0
-        score_text = f'{number:.2f}'.rstrip('0').rstrip('.') if score is not None else '—'
-        cards.append(f'''<article class="jobrow">
-<div class="jobmain"><div class="companyicon" aria-hidden="true">{safe(initial)}</div>
-<div class="jobinfo"><h2 class="jobtitle">{safe(title)}</h2>
-<div class="companyline"><span>Company {safe(initial)}</span></div></div></div>
-<div class="score"><strong>{score_text}</strong><small>{'PENDING' if score is None else 'MATCH SCORE'}</small>
-<progress class="scoreline" max="100" value="{max(0, min(100, number))}" aria-label="Match score progress"></progress></div>
-</article>''')
-    links = ''.join(f'<a href="/samples/{safe(kind)}">{safe(label)} template</a>' for kind, label in samples)
-    downloads = f'<div class="toolbar documentlinks">{links}</div>' if links else ''
-    strong = sum(score is not None and score >= 75 for _, _, score in rows)
-    listing = ''.join(cards) or '<p class="empty">No roles to display.</p>'
-    body = f'''<div class="heading"><div><h1>Captured jobs</h1>
-<p class="subtitle">Guest preview of recent roles and match scores.</p></div></div>
-<div class="stats"><div class="stat"><strong>{len(rows)}</strong><span>roles in this view</span></div>
-<div class="stat feature"><strong>{strong}</strong><span>75+ matches</span></div></div>
-{downloads}<section class="list" aria-label="Job list">{listing}</section>
-<section><h2>How a match is scored</h2><p>Example: verified Spring Boot and SQL experience earns
-credit for a Java role. Kafka remains a gap when there is no direct evidence.</p></section>'''
-    return render_shell('Captured jobs', body, guest=True)
