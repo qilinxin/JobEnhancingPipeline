@@ -30,15 +30,20 @@ def safe(value):
 
 
 def render_shell(title, body, *, active='jobs', history='', script=False, guest=False):
-    navigation = ''.join(
-        f'<a class="navitem{ " active" if key == active else ""}" href="{url}"'
-        f'{ " aria-current=page" if key == active else ""}>{icon(symbol)}<span>{label}</span></a>'
-        for key, url, label, symbol in (
-            ('jobs', '/', 'Captured jobs', 'briefcase'),
-            ('companies', '/blacklist', 'Company filters', 'sliders'),
-            ('titles', '/title-blacklist', 'Title filters', 'sliders'),
-        )
-    )
+    items = []
+    for key, url, label, symbol in (
+        ('jobs', '/', 'Captured jobs', 'briefcase'),
+        ('companies', '/blacklist', 'Company filters', 'sliders'),
+        ('titles', '/title-blacklist', 'Title filters', 'sliders'),
+    ):
+        classes = 'navitem active' if key == active else 'navitem'
+        content = f'{icon(symbol)}<span>{label}</span>'
+        if guest and key == 'companies':
+            items.append(f'<span class="{classes}" aria-disabled="true">{content}</span>')
+        else:
+            current = ' aria-current="page"' if key == active else ''
+            items.append(f'<a class="{classes}" href="{url}"{current}>{content}</a>')
+    navigation = ''.join(items)
     if guest or active == 'jobs':
         history = '<a class="day" href="/sample"><span>Sample match</span></a>' + history
     history = f'<div class="eyebrow">Capture history</div><nav class="dates" aria-label="Capture dates">{history}</nav>' if history else ''
@@ -46,8 +51,6 @@ def render_shell(title, body, *, active='jobs', history='', script=False, guest=
     mobile_nav = '<nav class="mobile-nav" aria-label="Workspace navigation">' + navigation + '</nav>'
     footer = '<strong>Guest preview</strong>' if guest else '<strong>Private job workspace</strong><a href="https://www.seek.com.au/java-software-engineer-jobs" target="_blank" rel="noopener">Search SEEK ↗</a><a href="https://au.indeed.com/jobs?q=Java+Software+Engineer" target="_blank" rel="noopener">Search Indeed ↗</a>'
     if guest:
-        navigation = re.sub(r'<a (.*?) href="/blacklist"(.*?)>(.*?)</a>',
-                            r'<span \1\2 aria-disabled="true">\3</span>', navigation)
         mobile_nav = ''
     workspace_label = 'Guest preview' if guest else 'Personal workspace'
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{safe(title)} · Job Library</title><link rel="stylesheet" href="/library.css">{scripts}</head><body>
