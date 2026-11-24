@@ -185,10 +185,10 @@ h1{font-size:27px}
   min-height: 36px;
   min-width: 116px;
   padding: 7px 14px;
-  border: 1px solid #709e82;
+  border: 1px solid #4d7968;
   border-radius: 8px;
-  background: #bdddc8;
-  color: #123f2b;
+  background: #5a8775;
+  color: #081a12;
   font: inherit;
   font-size: 13px;
   font-weight: 650;
@@ -196,9 +196,9 @@ h1{font-size:27px}
 }
 .status-buttons form:last-child button,
 .status-buttons > button:last-child {
-  border-color: #be827e;
-  background: #ecc3be;
-  color: #682421;
+  border-color: #995d59;
+  background: #aa6c68;
+  color: #250d0c;
 }
 .status-buttons button:not(:disabled):hover { filter: brightness(.95); }
 .status-buttons button:focus-visible { outline: 2px solid #185d49; outline-offset: 2px; }
