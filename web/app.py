@@ -85,11 +85,12 @@ def format_requirement_ledger(ledger):
     if not isinstance(ledger, dict) or ledger.get("version") != 1:
         return ""
     rows = []
-    for category, label in CATEGORY_LABELS.items():
+    for category, label in [("poster", "Job poster minimums"), *CATEGORY_LABELS.items()]:
         levels = (4, 3, 2, 1) if category in {"technical", "preferred"} else (None,)
         for level in levels:
             items = [item for item in ledger.get("requirements", [])
-                     if item["category"] == category and (level is None or item["required_level"] == level)]
+                     if ("poster" if item.get("poster_requirement") else item["category"]) == category
+                     and (level is None or item["required_level"] == level)]
             if not items:
                 continue
             dimension = html(label)

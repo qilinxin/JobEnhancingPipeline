@@ -59,3 +59,16 @@ In details give two short paragraphs labeled 'Resume evidence:' and 'Gaps and
 requirements to verify:'. Identify mandatory eligibility conditions separately;
 never infer work rights, clearance or citizenship. Do not say a skill is absent
 from the applicant's career; say it is not evidenced in the current master.
+
+Treat each numeric skill minimum under “Requirements added by the job poster”
+as a distinct, high-priority experience requirement. For a line such as
+“5+ years of work experience with TypeScript”, copy the entire requirement line
+excluding the bullet into jd_quote, set category to experience and required_level
+to 4. These requirements share a reserved 30 points when there are other
+requirements. Do not repeat the same skill as a separate generic hands-on
+requirement if the poster minimum already covers it. Never infer skill-specific
+years from total career duration or the full length of employment. If direct use
+is evidenced but the minimum duration is not, use at most level 2 and explicitly
+state that duration could not be verified. Use level 0 for absent direct skill
+evidence. Award level 4 only when the quoted evidence establishes both the
+technology and the minimum duration. Explain what duration evidence is missing.

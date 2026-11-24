@@ -15,9 +15,38 @@ def normalized(text):
     return re.sub(r"\s+", " ", text).strip().casefold()
 
 
+POSTER_HEADING = "requirements added by the job poster"
+POSTER_SHARE = 0.30
+
+
+def poster_experience_lines(description):
+    """Recognise explicitly separate, consecutive numeric experience requirements."""
+    lines = [normalized(line).lstrip("•●▪- ") for line in description.splitlines()]
+    required = set()
+    for index, line in enumerate(lines):
+        if line.rstrip(":") != POSTER_HEADING:
+            continue
+        for item in lines[index + 1:]:
+            if not item:
+                continue
+            if not re.match(r"^\d+\s*\+?\s+years?\s+of\s+(?:work\s+)?experience\s+with\s+.+", item):
+                break
+            required.add(item.rstrip("."))
+    return required
+
+
 def calculate_requirements(items, description, resume):
     if not items:
         raise ValueError("No job requirements were returned.")
+    poster_lines = poster_experience_lines(description)
+    poster_items = [item for item in items if normalized(item["jd_quote"]).rstrip(".") in poster_lines]
+    if len(poster_items) != len(poster_lines) or {
+        normalized(item["jd_quote"]).rstrip(".") for item in poster_items
+    } != poster_lines:
+        raise ValueError("Each individually listed poster experience minimum needs one exact requirement quote.")
+    if any(item["required_level"] != 4 for item in poster_items):
+        raise ValueError("Individually listed poster experience minimums require level 4.")
+    regular_items = [item for item in items if item not in poster_items]
     totals = {}
     seen = set()
     for item in items:
@@ -34,15 +63,28 @@ def calculate_requirements(items, description, resume):
         quote = normalized(item["resume_quote"])
         if evidence and (not quote or quote not in normalized(resume)):
             raise ValueError(f"Evidence quote is not present in the verified resume master: {item['name']}")
-        totals[category] = totals.get(category, 0) + level
-    normalization = 100 / sum(CATEGORY_POINTS[c] for c in totals)
+        if item in regular_items:
+            totals[category] = totals.get(category, 0) + level
+    poster_share = (POSTER_SHARE if regular_items else 1) if poster_items else 0
+    normalization = 100 * (1 - poster_share) / sum(CATEGORY_POINTS[c] for c in totals) if totals else 0
     ledger = []
     for item in items:
-        maximum = CATEGORY_POINTS[item["category"]] * normalization * item["required_level"] / totals[item["category"]]
+        poster_requirement = item in poster_items
+        if poster_requirement:
+            maximum = 100 * poster_share / len(poster_items)
+        else:
+            maximum = CATEGORY_POINTS[item["category"]] * normalization * item["required_level"] / totals[item["category"]]
         credit = min(item["evidence_level"] / item["required_level"], 1)
         ledger.append(dict(item, available=maximum, earned=maximum * credit,
+                           poster_requirement=poster_requirement,
                            status="met" if credit == 1 else "partial" if credit else "unverified"))
     score = round(sum(item["earned"] for item in ledger), 2)
-    breakdown = ", ".join(f"{CATEGORY_LABELS[c]} {sum(i['earned'] for i in ledger if i['category']==c):.2f}/{CATEGORY_POINTS[c]*normalization:.2f}"
-                          for c in CATEGORY_POINTS if c in totals)
+    breakdown = ", ".join(
+        f"{CATEGORY_LABELS[c]} {sum(i['earned'] for i in ledger if i['category'] == c and not i['poster_requirement']):.2f}/{CATEGORY_POINTS[c]*normalization:.2f}"
+        for c in CATEGORY_POINTS if c in totals
+    )
+    if poster_items:
+        earned = sum(item["earned"] for item in ledger if item["poster_requirement"])
+        poster_breakdown = f"Job poster minimums {earned:.2f}/{100*poster_share:.2f}"
+        breakdown = ", ".join(part for part in (poster_breakdown, breakdown) if part)
     return score, {"version": 1, "base_score": score, "requirements": ledger}, breakdown

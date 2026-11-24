@@ -39,3 +39,20 @@ class RequirementTests(unittest.TestCase):
         self.assertIn('class="requirement-table"', output)
         self.assertNotIn("<blockquote>", output)
         self.assertIn("Hands-on proficiency", output)
+
+    def test_poster_years_reserve_weight_and_cannot_be_omitted(self):
+        ts = "5+ years of work experience with TypeScript"
+        react = "5+ years of work experience with React.js"
+        jd = f"Java\nRequirements added by the job poster\n• {ts}\n\n• {react}"
+        items = [
+            self.item("Java", 3, 3),
+            dict(self.item("TypeScript", 4, 0, "experience"), jd_quote=ts),
+            dict(self.item("React.js", 4, 2, "experience"), jd_quote=react),
+        ]
+        score, ledger, breakdown = calculate_requirements(items, jd, "Java React.js")
+        self.assertEqual(score, 77.5)
+        self.assertEqual([i["available"] for i in ledger["requirements"]], [70, 15, 15])
+        self.assertIn("Job poster minimums 7.50/30.00", breakdown)
+        self.assertIn("Job poster minimums", format_requirement_ledger(ledger))
+        with self.assertRaisesRegex(ValueError, "exact requirement"):
+            calculate_requirements(items[:-1], jd, "Java React.js")

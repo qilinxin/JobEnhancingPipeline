@@ -63,13 +63,27 @@ SNAPSHOT = r"""({legacy, semantic}) => {
         getComputedStyle(el).visibility === "visible";
     const find = (root, selector) =>
         [...root.querySelectorAll(selector)].find(visible);
+    const posterHeading = "Requirements added by the job poster";
+    const withPosterRequirements = (description, panel) => {
+        if (!description || description.includes(posterHeading)) return description;
+        const lines = (panel.innerText || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+        const index = lines.findIndex(line => line.toLowerCase() === posterHeading.toLowerCase());
+        if (index < 0) return description;
+        const requirements = [];
+        for (const line of lines.slice(index + 1)) {
+            const item = line.replace(/^\s*[•●▪-]\s*/, "");
+            if (!/^\d+\s*\+?\s+years?\s+of\s+(?:work\s+)?experience\s+with\s+\S/i.test(item)) break;
+            requirements.push(item);
+        }
+        return requirements.length ? description + "\n\n" + posterHeading + "\n" + requirements.join("\n") : description;
+    };
     const publicIdentity = find(document, "a.topcard__link");
     const publicDescription = find(document, ".show-more-less-html__markup");
     if (publicIdentity && publicDescription && document.querySelector("a.base-card__full-link")) {
         const text = selector => find(document, selector)?.innerText?.trim() || "";
         return {title: text(".top-card-layout__title"), identity: publicIdentity.href,
                 company: text(".topcard__org-name-link"), location: text(".topcard__flavor--bullet"),
-                description: publicDescription.innerText,
+                description: withPosterRequirements(publicDescription.innerText, document),
                 posted_label: text(".posted-time-ago__text"), posted_at: null};
     }
     const semanticPanel = [...document.querySelectorAll(semantic.panel)]
@@ -94,7 +108,7 @@ SNAPSHOT = r"""({legacy, semantic}) => {
             location: fields[0] || "",
             posted_label: posted,
             posted_at: find(header || semanticPanel, "time[datetime]")?.getAttribute("datetime") || null,
-            description: visible(description) ? description.innerText : "",
+            description: visible(description) ? withPosterRequirements(description.innerText, semanticPanel) : "",
         };
     }
     const selectors = legacy;
@@ -113,7 +127,7 @@ SNAPSHOT = r"""({legacy, semantic}) => {
         company: text("company"),
         location: /\b(?:ago|just now|applicants?)\b|\u524d|\u521a\u521a|\u525b\u525b|\u7533\u8bf7\u4eba/i.test(location)
             ? "" : location,
-        description: get("description")?.innerText || "",
+        description: withPosterRequirements(get("description")?.innerText || "", panel),
         posted_label: posted?.innerText?.trim() || "",
         posted_at: posted?.getAttribute("datetime") || null,
     };
