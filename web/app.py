@@ -165,8 +165,16 @@ def company_blacklist(conn):
 """)
 
 
-def title_blacklist(conn):
+def title_blacklist(conn, *, guest=False):
     rows = conn.execute("SELECT keyword FROM public.linkedin_title_blacklist ORDER BY keyword")
+    if guest:
+        items = "".join(f"<li><strong>{html(keyword)}</strong></li>" for keyword, in rows)
+        rules = f'<ul class="blacklist-companies">{items}</ul>' if items else '<p>No title filters have been added.</p>'
+        return render_shell("Title filters", f"""
+<h1>Title filters</h1>
+<p>Matching job titles are skipped during collection and hidden from the Job Library.</p>
+{rules}
+""", active="titles", guest=True)
     items = "".join(
         f"""<li><strong>{html(keyword)}</strong>
 <form action="/title-blacklist" method="post">
@@ -473,7 +481,7 @@ class JobsHandler(BaseHTTPRequestHandler):
                     "</body>", f'<div class="session-controls">{auth.LOGOUT}</div></body>'
                 ))
                 return
-            if guest and (target.path != "/" or "portfolio:read" not in permissions):
+            if guest and (target.path not in {"/", "/title-blacklist"} or "portfolio:read" not in permissions):
                 self.respond(HTTPStatus.FORBIDDEN, auth.frame("Access denied", "<h1>Access denied</h1>"))
                 return
             if target.path == "/":
@@ -501,7 +509,7 @@ class JobsHandler(BaseHTTPRequestHandler):
                     body = company_blacklist(conn)
             elif target.path == "/title-blacklist":
                 with connect() as conn:
-                    body = title_blacklist(conn)
+                    body = title_blacklist(conn, guest=guest)
             elif capture:
                 capture_id = int(capture[1])
                 kind = capture[2]

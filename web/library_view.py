@@ -46,7 +46,7 @@ def render_shell(title, body, *, active='jobs', history='', script=False, guest=
     mobile_nav = '<nav class="mobile-nav" aria-label="Workspace navigation">' + navigation + '</nav>'
     footer = '<strong>Guest preview</strong>' if guest else '<strong>Private job workspace</strong><a href="https://www.seek.com.au/java-software-engineer-jobs" target="_blank" rel="noopener">Search SEEK ↗</a><a href="https://au.indeed.com/jobs?q=Java+Software+Engineer" target="_blank" rel="noopener">Search Indeed ↗</a>'
     if guest:
-        navigation = re.sub(r'<a (.*?) href="[^"]*"(.*?)>(.*?)</a>',
+        navigation = re.sub(r'<a (.*?) href="/blacklist"(.*?)>(.*?)</a>',
                             r'<span \1\2 aria-disabled="true">\3</span>', navigation)
         mobile_nav = ''
     workspace_label = 'Guest preview' if guest else 'Personal workspace'
