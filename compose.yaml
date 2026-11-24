@@ -77,6 +77,74 @@ services:
       retries: 10
       start_period: 10s
     restart: unless-stopped
+  browser:
+    profiles: [pipeline]
+    build:
+      context: .
+      dockerfile: deployment/worker/Dockerfile
+    image: jobenhancingpipeline-worker:local
+    user: "${LOCAL_UID:-10001}:${LOCAL_GID:-10001}"
+    entrypoint: ["python", "-m", "collector.browser_service"]
+    environment:
+      HOME: /tmp/browser-home
+      DISPLAY: ":99"
+      BROWSER_SEARCH_FILE: /browser-data/searches.json
+    volumes:
+      - ./local/container_browser:/browser-data
+    ports:
+      - "127.0.0.1:${CONTAINER_BROWSER_PORT:-7900}:7900"
+    shm_size: 1gb
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9223/json/version', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+    restart: unless-stopped
+  worker:
+    profiles: [pipeline]
+    build:
+      context: .
+      dockerfile: deployment/worker/Dockerfile
+    image: jobenhancingpipeline-worker:local
+    user: "${LOCAL_UID:-10001}:${LOCAL_GID:-10001}"
+    environment:
+      HOME: /tmp/worker-home
+      CODEX_HOME: /home/jobapp/.codex
+      JOB_PRIVATE_DIR: /private-inputs
+      JOB_CDP_URL: http://browser:9223
+      JOB_RUN_DIR: /app/local/worker_runs
+      JOB_REQUIRE_RENDER: "1"
+      JOB_DOCUMENT_MODE: structured
+      JOB_LIBRARY_URL: "http://127.0.0.1:${CONTAINER_WEB_PORT:-8768}"
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: resume_db
+      PGUSER: resume_app
+      PGPASSWORD_FILE: /run/secrets/db_app_password
+    secrets: [db_app_password]
+    volumes:
+      - ./local/resume:/private-inputs:ro
+      - ./local/container_codex:/home/jobapp/.codex
+      - ./local/generated_documents:/app/local/generated_documents
+      - ./local/worker_runs:/app/local/worker_runs
+    tmpfs:
+      - /tmp:size=768m,mode=1777
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      browser:
+        condition: service_healthy
+    restart: "no"
+
 secrets:
   db_admin_password:
     file: ./local/container_secrets/db_admin_password

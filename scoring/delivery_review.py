@@ -56,7 +56,7 @@ def research(captures):
     return codex_json(INSTRUCTIONS + json.dumps(jobs, ensure_ascii=False), OUTPUT_SCHEMA, web_search=True)["reviews"]
 
 
-def codex_json(prompt, output_schema, *, web_search=False):
+def codex_json(prompt, output_schema, *, web_search=False, images=()):
     codex = shutil.which("codex")
     if not codex:
         raise RuntimeError("Codex CLI is missing from PATH.")
@@ -66,10 +66,11 @@ def codex_json(prompt, output_schema, *, web_search=False):
         schema.write_text(json.dumps(output_schema), encoding="utf-8")
         env = {name: value for name, value in os.environ.items() if not name.startswith("PG")}
         search_args = ["--search"] if web_search else ["-c", 'web_search="disabled"']
+        image_args = [part for path in images for part in ("--image", str(path))]
         subprocess.run(
             [codex, *search_args, "-a", "never", "exec", "--sandbox", "read-only",
              "--skip-git-repo-check", "--ephemeral", "--output-schema", str(schema),
-             "--output-last-message", str(output), "-"],
+             "--output-last-message", str(output), *image_args, "-"],
             input=prompt,
             cwd=directory, env=env, text=True, stdout=subprocess.DEVNULL,
             stderr=None if web_search else subprocess.PIPE,

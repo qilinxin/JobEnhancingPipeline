@@ -1,0 +1,5 @@
+# Dedicated worker configuration; no host config, plugins or chat history.
+model = "gpt-6.2-sol"
+model_reasoning_effort = "low"
+cli_auth_credentials_store = "file"
+web_search = "disabled"

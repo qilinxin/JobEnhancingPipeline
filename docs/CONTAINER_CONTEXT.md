@@ -32,7 +32,7 @@ python -m workflow.context export --output local/backups/private-context.tar.gz
 
 ## Runtime provisioning is separate
 
-The existing web image includes prompts/configuration/code but does not provide a complete collection/model/document worker. Provision PostgreSQL connectivity, authenticated browser/CDP access, a model executor (current implementation uses `codex exec`), and DOCX editing/rendering plus page-image inspection tools. Credentials are injected at runtime; they are neither prompts nor portable applicant inputs. There is no dependency on a particular host document skill path. A missing rendering capability must fail/report rather than claim visual QA succeeded.
+The web image remains minimal. The separate worker/browser images provide CLI model calls, browser/CDP access, application-controlled Word creation, DOCX rendering and model page-image inspection. Use `./start_job.sh worker up` and `worker selftest --model --documents`; see `CODEX_WORKERS.md`. Provision private applicant inputs and runtime login credentials. Credentials are injected at runtime; they are neither prompts nor portable applicant inputs. There is no dependency on a particular host document skill path. A missing rendering capability must fail/report rather than claim visual QA succeeded.
 
 `check` verifies file presence and schema readability; it does not prove model authentication, database connectivity or visual rendering. See `CONTAINERS_AND_CLOUD.md` and `CODEX_WORKERS.md` for current deployment boundaries. Preserve current external schedules; this change does not recreate or modify them. Capture saved search URLs from the migrated database/current browser tabs when provisioning a collection worker; browser login sessions require their own setup.
 

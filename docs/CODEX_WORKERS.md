@@ -1,67 +1,55 @@
-# Container workers and Codex integration
+# Container pipeline worker
 
-## Current implementation
+## Run the pipeline
 
-`scoring/delivery_review.py` launches `codex exec` in a temporary directory with a
-JSON output schema. `scoring/match_review.py` uses that helper for evidence-based
-matching. `documents/generate.py` runs Codex with staged applicant facts and Word
-templates, then validates and installs its output files. These are programmatic
-CLI integrations; they do not require driving the desktop chat interface.
+The default `./start_job.sh` now dispatches to a one-shot Compose worker. The worker executes collection, company review, matching and document generation against the container database. The independent `browser` service runs Chromium with a persistent profile. The web service reads generated documents read-only. No host Python virtual environment, host Chrome process, desktop agent skills or chat history is needed for routine execution.
 
-The current Compose image runs only web and migrations. It does not install or
-authenticate Codex, provide a document renderer, or move browser sessions.
+```sh
+# One-time setup on the existing development machine; copies only dedicated runtime inputs.
+./start_job.sh worker setup --from-host
+./start_job.sh worker up
+./start_job.sh worker selftest --model --documents
 
-## Lowest-change next step
+# Normal complete run; no limit flag in scheduled runs.
+./start_job.sh --source linkedin --source seek --source indeed --min-score 75
 
-Add a separate, authenticated worker image that runs the existing CLI stages.
-Install a pinned supported Linux Codex CLI, select an authentication method, and
-keep worker credentials in dedicated runtime secrets/private storage. Do not bake
-authentication into an image or mount the entire personal Codex home directory.
-Give the worker only its job data, prompt files, temporary workspace, required
-applicant evidence and output directory. Keep web request handling separate from
-long-running model jobs, with persisted job status, bounded retries and run locks.
+# Small diagnostic run, not a replacement for a complete daily scan.
+./start_job.sh worker run --source linkedin --source seek --limit-per-source 1
 
-Headless `codex exec` supports saved CLI authentication and API-key authentication.
-Its structured output and schema options fit the existing scorer. Containerized
-Word generation additionally needs a supported document runtime, fonts, templates,
-LibreOffice/rendering and visual quality checks; installing the CLI alone is not
-a complete document worker.
+# Continue only review/scoring/document stages for completed or partial collections.
+./start_job.sh worker resume --run-id 70 --run-id 71 --date 2026-11-24
+```
 
-[Official non-interactive mode documentation](https://learn.chatgpt.com/docs/non-interactive-mode)
+The same PostgreSQL advisory lock covers host and container pipeline runs. `resume` refuses failed, active or cancelled collection batches. Successful previous model results and valid document pairs are reused. Raw logs can contain applicant inputs: inspect them privately under `local/worker_runs/<run>/pipeline.log`; the adjacent atomic `status.json` records start, finish, exit code and outcome. A failed source yields a partial/failure result while other sources proceed. Interrupted containers can leave an unfinished status file; inspect their saved database run IDs before manually resuming. This is a batch worker, not a new recurring scheduler.
 
-## Direct API alternative
+## Browser state and access
 
-A backend worker can call the OpenAI Responses API using a server-side key. This
-requires an adapter that returns the existing requirement schema, uses the same
-rubric and evidence validation, and persists the same result structure. Company
-research also needs its supported search tooling. Preserve application-side
-point calculation instead of letting a new integration silently change scoring.
+Open http://localhost:7900/vnc.html and click Connect to use the container browser. This endpoint is published only on host loopback. CDP is internal to the Compose network at `http://browser:9223`, not published to the host. Browser profile, cookies and search URLs live in ignored `local/container_browser/`. Saved search filters seed the first browser start; existing tabs are preserved during a running session. Valid active search URLs are automatically saved to `searches.json`; login redirects never replace them. You can also explicitly save changed filters with `./start_job.sh worker save-searches`.
 
-Document generation needs a different adapter: produce a verified content plan,
-then build and render DOCX files using application-controlled templates/tools.
-A model text response alone does not perform the current local file/render loop.
+The explicit `setup --from-host` migration reads the existing host CDP session and exports only supported job-board cookies/local storage plus active search URLs; it never copies a full Chrome profile. Existing container profiles and worker auth are not overwritten. Login may need to be completed again inside the container. Guest/public LinkedIn search pages are supported where full descriptions are normally visible; unavailable details, sign-in walls, CAPTCHA, HTTP 403/999 and pagination limits are reported, never bypassed. Public search and logged-in semantic search can return different results. Indeed access restrictions are not fixed by Docker.
 
-API-key usage is billed through the OpenAI Platform at API rates, rather than
-implicitly using the included ChatGPT plan credits. No API key has been created,
-mounted or tested by this migration, and no new paid API calls were made.
+## Model calls and document generation
 
-[Developer quickstart](https://developers.openai.com/api/docs/quickstart)
-[Authentication and API-key billing](https://learn.chatgpt.com/docs/auth)
+The worker installs pinned Linux Codex CLI `0.171.0`, Node, Python, Chromium, python-docx, Pillow, LibreOffice, Poppler and compatible fonts. Its dedicated `config/worker_codex.toml` is copied once into private runtime storage. Only `auth.json` may be seeded from the host; host agent settings, plugins, skills and chat sessions are not inherited. Auth refreshes stay in `local/container_codex/`. For fresh sign-in use `./start_job.sh worker login` (device-code flow). Treat this directory like a password. It is excluded from Git and image build contexts. An API key is not created or required by this implementation.
 
-## App Server is a separate choice
+Company review and scoring retain their existing JSON contracts and application-side point calculation. Document generation uses `JOB_DOCUMENT_MODE=structured`: the model returns a strict content plan; code validates exact source quotes and employer attribution, then edits approved Word templates. It preserves Summary, Education and official role titles, selects master bullets, and maintains existing skill group labels. Code renders DOCX to PDF/page images. Images plus source evidence are passed back to a model for layout/factual QA; only passing outputs are installed. There is one bounded revision attempt. The model does not run shell commands to author documents; Docker default seccomp, dropped capabilities and `no-new-privileges` remain enabled. No privileged mode, Docker socket mount or sandbox bypass is needed.
 
-For an interactive product integration, Codex App Server provides a bidirectional
-JSON-RPC protocol; its default transport is stdio. It is not a drop-in HTTP
-`POST /score` endpoint. The documented TCP WebSocket transport is experimental
-and requires explicit remote authentication before any remote exposure. This
-project's batch jobs do not currently need that integration surface.
+`selftest --model` makes a tiny authenticated structured-output call. `selftest --documents` tests application-controlled DOCX creation/rendering and actual model image input. `worker document-check --capture-id ID` generates a diagnostic document pair for an existing capture under private worker logs without overwriting published documents. The host debugging path retains the original CLI authoring flow: `./start_job.sh host ...`.
 
-[Official App Server documentation](https://learn.chatgpt.com/docs/app-server)
+## Inputs and backups
 
-## State after database migration
+Private facts/templates mount read-only at `/private-inputs`; generated files and run/QA logs have separate writable mounts. The worker gets only the limited application database password, not database administrator credentials. Backup PostgreSQL and private assets using the existing service/context commands. Back up browser and worker authentication separately in private storage; do not put them in the portable applicant archive or public repository.
 
-Web and host workers now share the container database through an ignored local
-connection profile. Collection still uses the host's signed-in Chrome, while
-company research, matching and document generation still invoke the host CLI.
-A dedicated worker container is the next implementation step, not a completed
-feature. Scheduling times and the scheduler configuration remain unchanged.
+Worker/browser services use Compose's `pipeline` profile. `services up` starts only web/database; `worker up` also starts the browser. `worker down` stops the browser and refuses if a worker is still active; `services down` similarly refuses an active worker, then stops the stack without deleting volumes. `worker build` rebuilds worker/browser code and runtimes; no image contains private inputs.
+
+## Scheduling and cloud boundary
+
+Existing external schedule times/configuration are unchanged. Its existing `./start_job.sh` invocation now dispatches into the container workflow. The Docker daemon must be running. Moving the schedule itself into AWS remains separate work; do not run a second recurring scheduler in parallel.
+
+Official references: [CLI non-interactive execution](https://learn.chatgpt.com/docs/non-interactive-mode), [headless authentication and auth-cache copying](https://learn.chatgpt.com/docs/auth), [Playwright Docker runtime](https://playwright.dev/python/docs/docker), [LinkedIn guest search](https://www.linkedin.com/help/linkedin/answer/a529131).
+
+## Validation on 24 November 2026
+
+39 regression tests passed. Container checks exercised database access, dedicated CLI authentication, actual structured model output, DOCX/PDF/page-image rendering and model image input. Live small runs saved one SEEK posting and one public LinkedIn posting. A real JD content plan produced a two-page resume and a one-page letter; application validation and model visual/factual QA passed in a private diagnostic folder without overwriting published documents.
+
+Platform state can change independently: after browser restart LinkedIn required sign-in, SEEK's “new to you” filter reported no new results, and Indeed showed an access challenge. These are recorded as source blockers or successful zero results, not hidden with retries or changed filters. The default launcher is containerized even when a source is unavailable.

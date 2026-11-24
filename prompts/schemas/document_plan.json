@@ -1,0 +1,120 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "skip_reason": {
+      "type": "string"
+    },
+    "resume_roles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "role_index": {
+            "type": "integer"
+          },
+          "bullets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "master_quote": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text",
+                "master_quote"
+              ]
+            }
+          }
+        },
+        "required": [
+          "role_index",
+          "bullets"
+        ]
+      }
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "paragraph_index": {
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          },
+          "master_quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "paragraph_index",
+          "text",
+          "master_quote"
+        ]
+      }
+    },
+    "cover_letter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "opening": {
+          "type": "string"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "heading": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              },
+              "evidence_quotes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "heading",
+              "body",
+              "evidence_quotes"
+            ]
+          }
+        },
+        "closing": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "opening",
+        "points",
+        "closing"
+      ]
+    },
+    "diagnostics": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "skip_reason",
+    "resume_roles",
+    "skills",
+    "cover_letter",
+    "diagnostics"
+  ]
+}

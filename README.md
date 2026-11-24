@@ -1,6 +1,6 @@
 # JobEnhancingPipeline
 
-Collect LinkedIn job descriptions from a manually opened Chrome tab, store them in PostgreSQL, and browse them in the local Job Library.
+Collect LinkedIn, SEEK and Indeed job descriptions, filter and score them against verified experience, and prepare tailored resumes and cover letters in a containerized pipeline. Browse results in the local Job Library.
 
 ## Project layout
 
@@ -25,12 +25,11 @@ answering questions and submitting the form.
 
 ## Local containers
 
-Run `./start_job.sh services up` for an isolated web/database stack on ports 8768
-and 55432. Existing host services and schedules are unchanged. See
-[containers and cloud deployment](docs/CONTAINERS_AND_CLOUD.md) for dependencies,
-private secrets, migrations, backups, restore and the remaining AWS steps.
+Run `./start_job.sh worker up` for the containerized database, web and browser stack, then `./start_job.sh` to run the pipeline in a worker. Open [Job Library](http://127.0.0.1:8768) and the [browser login UI](http://localhost:7900/vnc.html). Private applicant files and runtime credentials remain outside images and Git.
 
-## Setup
+See [the worker runbook](docs/CODEX_WORKERS.md) for setup, authentication, self-tests, source limitations and resuming batches. See [containers and cloud deployment](docs/CONTAINERS_AND_CLOUD.md) for backup/restore and AWS work. Existing external schedules are unchanged. `./start_job.sh host ...` retains the optional host debugging flow.
+
+## Optional host development setup
 
 The project uses PostgreSQL 17 with these connection defaults: `PGHOST=localhost`, `PGPORT=5432`, `PGDATABASE=resume_db`, and `PGUSER=resume_user`. Set `PGPASSWORD` in the terminal environment if your PostgreSQL server requires a password.
 

@@ -61,7 +61,7 @@ def search_url_without_selection(url):
     if parts.hostname in {"au.seek.com", "seek.com.au", "www.seek.com.au"}:
         ignored.add("page")
     if parts.hostname == "www.linkedin.com":
-        ignored.add("start")
+        ignored.update({"start", "pageNum", "position"})
     params = sorted((key, value) for key, value in parse_qsl(parts.query) if key not in ignored)
     return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(params), ""))
 

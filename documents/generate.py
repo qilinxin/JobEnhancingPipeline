@@ -17,8 +17,9 @@ from psycopg.rows import dict_row
 
 from storage.metadata import posting_fields
 from storage.visibility import DISPLAY_SCORE, SYDNEY, VISIBLE_CAPTURES
-from workflow.context import private_input, stage_prompt
+from workflow.context import private_input, stage_prompt, read_prompt
 from . import guidance
+from .rendering import verify_rendered
 from .files import GENERATED_DOCUMENTS, PROJECT_ROOT, document_file
 
 DOC_KINDS = ("resume", "cover-letter")
@@ -85,7 +86,7 @@ def install_documents(paths, jobs):
                     except FileExistsError:
                         if document_file(capture, kind) is None:
                             raise
-        print(f"Application documents: http://127.0.0.1:8765/captures/{capture}")
+        print(f"Application documents: {os.environ.get('JOB_LIBRARY_URL', 'http://127.0.0.1:8765').rstrip('/')}/captures/{capture}")
 
 
 def prepare_documents(conn, day, min_score):
@@ -105,6 +106,10 @@ def prepare_documents(conn, day, min_score):
         print("No new application document sets are needed.")
         return False
 
+    if os.environ.get("JOB_DOCUMENT_MODE") == "structured":
+        from .structured import prepare_structured
+        return prepare_structured(todo, day, min_score)
+
     codex = shutil.which("codex")
     if not codex:
         raise RuntimeError("Codex CLI is missing from PATH.")
@@ -120,6 +125,8 @@ def prepare_documents(conn, day, min_score):
         prompt = stage_prompt("document_generation").format(
             run_date=day.strftime("%d %B %Y"), min_score=min_score, guidance=guidance,
         )
+        if os.environ.get("JOB_REQUIRE_RENDER") == "1":
+            prompt += "\n\n" + read_prompt("document_runtime")
         env = {name: value for name, value in os.environ.items() if not name.startswith("PG")}
         result = subprocess.run(
             [codex, "-a", "never", "-c", 'web_search="disabled"', "exec", "--sandbox", "workspace-write",
@@ -132,6 +139,12 @@ def prepare_documents(conn, day, min_score):
         for capture, jobs in todo.items():
             paths = {kind: stage / "output" / str(capture) / f"{kind}.docx" for kind in DOC_KINDS}
             if all(valid_docx(path) and path.resolve().is_relative_to(stage.resolve()) for path in paths.values()):
+                try:
+                    verify_rendered(paths, capture)
+                except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+                    print(f"Capture {capture} rendering failed: {error}", file=sys.stderr)
+                    failed = True
+                    continue
                 install_documents(paths, jobs)
             elif str(capture) in skipped:
                 print(f"Skipped capture {capture}: {skipped[str(capture)]}")

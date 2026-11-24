@@ -1,5 +1,7 @@
 # Collect LinkedIn jobs on a Mac
 
+For normal container execution, use `./start_job.sh` and `docs/CODEX_WORKERS.md`. The host virtual-environment/CDP commands below remain available for debugging. Public LinkedIn search pages are supported when full details are accessible; signing in is only needed when the site requires it.
+
 ## Run the daily pipeline
 
 With the dedicated Chrome window signed in, leave one search tab open for

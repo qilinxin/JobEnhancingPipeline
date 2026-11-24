@@ -66,3 +66,40 @@ if __name__ == "__main__":
         open_searches(sys.argv[1])
     except Error as exc:
         sys.exit(f"Could not open searches in debugging Chrome: {exc}")
+
+
+def persist_search_urls(urls, destination):
+    """Persist only actual search pages; login redirects never overwrite good URLs."""
+    import json
+    from pathlib import Path
+    from storage.postgres import search_url_without_selection
+    destination = Path(destination)
+    saved = json.loads(destination.read_text()) if destination.is_file() else {}
+    updated = {}
+    for url in urls:
+        parts = urlsplit(url)
+        if parts.scheme != 'https':
+            continue
+        source = source_for_url(url)
+        host = parts.hostname or ''
+        if (host == 'linkedin.com' or host.endswith('.linkedin.com')) and parts.path.startswith('/jobs/search'):
+            name = 'LinkedIn'
+        elif source == 'SEEK' and '-jobs' in parts.path:
+            name = 'SEEK'
+        elif source == 'Indeed' and parts.path.rstrip('/').endswith('/jobs'):
+            name = 'Indeed'
+        else:
+            continue
+        if name in updated:
+            raise ValueError(f'Multiple active {name} search tabs; choose one before saving.')
+        updated[name] = search_url_without_selection(url)
+    if not updated:
+        raise ValueError('No supported search tabs to persist.')
+    merged = {**saved, **updated}
+    if merged != saved:
+        destination.parent.mkdir(parents=True,exist_ok=True)
+        temporary=destination.with_suffix('.tmp')
+        temporary.write_text(json.dumps(merged,indent=2))
+        temporary.chmod(0o600)
+        temporary.replace(destination)
+    return len(updated)

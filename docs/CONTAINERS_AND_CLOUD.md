@@ -37,13 +37,9 @@ IDs correspond to files in `local/generated_documents/`.
   initialization/migrations. The web role cannot create databases or roles and
   cannot write the migration ledger. Table and sequence grants are restricted
   to the current job/collection/filter tables, not future private applicant tables.
-- Collection: stays on the host with the signed-in Chrome profile and CDP 9222.
-  Saved browser filters and authentication are outside the image. Indeed can
-  still return 403; putting it in a container does not resolve access restrictions.
-- Company research/scoring: host Codex CLI and its existing authentication.
-  Prompts, rubric and evidence persistence remain in their existing modules.
-- Document generation: host Codex plus the bundled document runtime, Word
-  template and renderer. This image does not claim to provide those workers.
+- Collection: the `browser` service runs persistent Chromium; the `worker` service drives it over internal CDP. Public LinkedIn pages are supported where accessible, and login UI is available locally. Indeed may still return 403.
+- Company research/scoring: pinned Linux Codex CLI runs in the worker with dedicated runtime authentication and existing scoring contracts.
+- Document generation: structured content planning, template editing, LibreOffice/Poppler rendering and model page-image checks run in the worker. See `CODEX_WORKERS.md` for full startup and verification commands.
 - Applicant data: still in ignored `local/resume/`; it has not moved to the
   database. Generated documents are mounted read-only into the web container.
 - Scheduling: unchanged in Codex. Starting Compose does not start a collection

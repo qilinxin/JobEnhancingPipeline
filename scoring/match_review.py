@@ -3,6 +3,7 @@
 import argparse
 from datetime import date
 import json
+import os
 import subprocess
 import sys
 from itertools import batched
@@ -85,7 +86,7 @@ def score_run(run_id, *, rescore=False, capture_id=None, missing_breakdown=False
                         try:
                             score, ledger, breakdown = calculate_requirements(result["requirements"], row["description"], resume)
                         except ValueError as error:
-                            review_folder = RESUME_PATH.parents[1] / "scoring_review"
+                            review_folder = Path(os.environ.get("JOB_RUN_DIR", Path(__file__).resolve().parents[1] / "local")) / "scoring_review"
                             review_folder.mkdir(parents=True, exist_ok=True)
                             (review_folder / f"{row['id']}.json").write_text(
                                 json.dumps({"error": str(error), "result": result}, ensure_ascii=False, indent=2),
@@ -108,7 +109,7 @@ def score_run(run_id, *, rescore=False, capture_id=None, missing_breakdown=False
                         )
                         saved += cur.rowcount
                         if cur.rowcount:
-                            (RESUME_PATH.parents[1] / "scoring_review" / f"{row['id']}.json").unlink(missing_ok=True)
+                            (Path(os.environ.get("JOB_RUN_DIR", Path(__file__).resolve().parents[1] / "local")) / "scoring_review" / f"{row['id']}.json").unlink(missing_ok=True)
                     conn.commit()
                     print(f"Resume matching for run {run_id}: {saved}/{len(captures)} saved.", flush=True)
             return int(saved != len(captures))

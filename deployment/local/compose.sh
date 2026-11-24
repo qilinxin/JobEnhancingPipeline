@@ -2,6 +2,7 @@
 set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd -- "$root"
+source deployment/local/worker_guard.sh
 export LOCAL_UID="$(id -u)" LOCAL_GID="$(id -g)"
 compose() { docker compose --project-directory "$root" -f "$root/compose.yaml" "$@"; }
 prepare() { python3 deployment/local/setup.py; }
@@ -21,12 +22,13 @@ backup() {
 }
 case "${1:-help}" in
   init) prepare ;;
-  up) prepare; compose up -d --build --wait ;;
-  down) compose down ;;
+  up) guard_no_worker; prepare; compose up -d --build --wait ;;
+  down) guard_no_worker; docker compose --project-directory "$root" --profile pipeline -f "$root/compose.yaml" down ;;
   status) compose ps -a ;;
   logs) compose logs --tail 100 "${@:2}" ;;
   backup) backup "${2:-}" ;;
   restore)
+    guard_no_worker
     [[ ( $# == 3 || ( $# == 4 && "$4" == "--adopt-current-schema" ) ) && "$3" == "--replace" && -f "$2" ]] || {
       printf '%s\n' "Usage: ./start_job.sh services restore <dump-file> --replace [--adopt-current-schema]" >&2; exit 1;
     }

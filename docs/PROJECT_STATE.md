@@ -27,9 +27,7 @@ is a backup, not a second live configuration source.
 
 Back up PostgreSQL with `pg_dump -Fc -f /path/to/private-backup.dump resume_db`
 and back up `local/` separately. Keep backups outside the public repository.
-Restore the dump with PostgreSQL tools and restore `local/` before generating
-application documents. Install Python requirements and Codex CLI, authenticate
-Codex, and use the dedicated signed-in Chrome profile on CDP port 9222.
+Restore the dump with PostgreSQL tools and restore private applicant files before generating documents. Use `./start_job.sh worker up`, provision dedicated worker authentication and browser state, then run the container self-tests described in `CODEX_WORKERS.md`.
 
 ## Working agreement
 
@@ -84,3 +82,7 @@ host database and private migration archives/reports are retained for recovery;
 new work must use the container primary. Full applicant files remain on disk.
 CLI/API worker options are documented in `docs/CODEX_WORKERS.md`; the worker
 container itself has not been implemented or authenticated.
+
+## Container worker
+
+The default launcher now executes the Compose worker. Runtime state lives in ignored `local/container_codex/`, `local/container_browser/` and `local/worker_runs/`. Word generation uses structured plans and application-controlled rendering/visual QA. No host agent runtime or chat history is required. External schedules remain unchanged. The optional `start_job.sh host` mode is for debugging.

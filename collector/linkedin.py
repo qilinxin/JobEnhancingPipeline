@@ -21,7 +21,7 @@ from storage.postgres import captured_urls, collection_run, connect, save_captur
 CARD_LINKS = (
     '.jobs-search-results-list a[href*="/jobs/view/"], '
     '.jobs-search-results-list a.job-card-list__title, '
-    '.scaffold-layout__list a[href*="/jobs/view/"]'
+    '.scaffold-layout__list a[href*="/jobs/view/"], .jobs-search__results-list a.base-card__full-link'
 )
 DETAILS = {
     "panel": ".jobs-search__job-details--wrapper, .jobs-search__job-details, .scaffold-layout__detail",
@@ -63,6 +63,15 @@ SNAPSHOT = r"""({legacy, semantic}) => {
         getComputedStyle(el).visibility === "visible";
     const find = (root, selector) =>
         [...root.querySelectorAll(selector)].find(visible);
+    const publicIdentity = find(document, "a.topcard__link");
+    const publicDescription = find(document, ".show-more-less-html__markup");
+    if (publicIdentity && publicDescription && document.querySelector("a.base-card__full-link")) {
+        const text = selector => find(document, selector)?.innerText?.trim() || "";
+        return {title: text(".top-card-layout__title"), identity: publicIdentity.href,
+                company: text(".topcard__org-name-link"), location: text(".topcard__flavor--bullet"),
+                description: publicDescription.innerText,
+                posted_label: text(".posted-time-ago__text"), posted_at: null};
+    }
     const semanticPanel = [...document.querySelectorAll(semantic.panel)]
         .find(panel => find(panel, semantic.identity));
     if (semanticPanel) {
@@ -150,6 +159,7 @@ def check_access(page):
         raise StopCollection("LinkedIn requires sign-in.")
     if path.startswith(("/checkpoint", "/challenge")):
         raise StopCollection("LinkedIn requires a security check or has restricted access.")
+    public_results = page.locator("a.base-card__full-link").count() > 0
     blockers = page.locator(BLOCK_ELEMENTS)
     for blocker in blockers.all():
         if not blocker.is_visible():
@@ -159,6 +169,8 @@ def check_access(page):
             raise StopCollection("The page shows a sign-in form or CAPTCHA.")
         label = blocker.inner_text().strip()
         if BLOCK_TEXT.search(label):
+            if public_results and tag in {"H1", "H2"} and re.match(r"^sign in", label, re.I):
+                continue
             raise StopCollection("LinkedIn shows a sign-in prompt, security check, or access restriction.")
 
 
@@ -197,6 +209,8 @@ def read_job(page, card, expected):
     if panel.is_visible():
         panel = panel.get_by_role("heading", name=SEMANTIC_DETAILS["description_heading_text"],
                                   exact=True).locator("../..")
+    elif page.locator("a.base-card__full-link").count():
+        panel = page.locator("body")
     else:
         panel = page.locator(DETAILS["panel"]).filter(visible=True).first
     more = panel.get_by_role("button", name=MORE_BUTTON).or_(

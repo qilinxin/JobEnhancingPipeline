@@ -9,7 +9,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PRIVATE_FILES = ("resume_master.md", "applicant_profile.md", "resume_template.docx", "cover_letter_style.docx")
-PROMPTS = ("shared_rules", "daily_job_pipeline", "collection", "company_review", "resume_matching", "document_generation", "eligibility", "resume", "cover_letter", "document_delivery", "document_qa", "resume_master_maintenance", "short_application_answer")
+PROMPTS = ("document_plan", "document_runtime", "shared_rules", "daily_job_pipeline", "collection", "company_review", "resume_matching", "document_generation", "eligibility", "resume", "cover_letter", "document_delivery", "document_qa", "resume_master_maintenance", "short_application_answer")
 
 
 def private_input(name):
@@ -32,7 +32,7 @@ def stage_prompt(name):
 def check(public_only=False):
     missing = [str(ROOT / "prompts" / f"{name}.md") for name in PROMPTS
                if not (ROOT / "prompts" / f"{name}.md").is_file()]
-    for stage in ("company_review", "resume_matching"):
+    for stage in ("company_review", "resume_matching", "document_plan"):
         schema = ROOT / "prompts/schemas" / f"{stage}.json"
         json.loads(schema.read_text(encoding="utf-8"))
     if not public_only:
