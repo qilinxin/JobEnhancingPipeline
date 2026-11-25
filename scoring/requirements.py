@@ -89,6 +89,8 @@ def calculate_requirements(items, description, resume):
         f"{CATEGORY_LABELS[c]} {sum(i['earned'] for i in ledger if i['category'] == c and not i['poster_requirement']):.2f}/{CATEGORY_POINTS[c]*normalization:.2f}"
         for c in CATEGORY_POINTS if c in totals
     )
+    if core_cap < 100:
+        breakdown += f", Core technical coverage {core_credit:.0%}; score capped at {core_cap}"
     if poster_items:
         earned = sum(item["earned"] for item in ledger if item["poster_requirement"])
         poster_breakdown = f"Job poster minimums {earned:.2f}/{100*poster_share:.2f}"

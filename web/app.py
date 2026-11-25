@@ -82,7 +82,7 @@ def format_match_details(value):
 
 def format_requirement_ledger(ledger):
     """Show compact score dimensions; retain the source ledger in PostgreSQL."""
-    if not isinstance(ledger, dict) or ledger.get("version") != 1:
+    if not isinstance(ledger, dict) or ledger.get("version") not in (1, 2):
         return ""
     rows = []
     for category, label in [("poster", "Job poster minimums"), *CATEGORY_LABELS.items()]:
