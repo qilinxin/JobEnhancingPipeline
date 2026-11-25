@@ -1,4 +1,4 @@
-"""Run the existing worker at configured Sydney wall-clock times."""
+"""Run the configured pipeline at Sydney wall-clock times."""
 from datetime import datetime, time
 import os
 from pathlib import Path
@@ -33,8 +33,11 @@ def main():
         now = datetime.now(SYDNEY)
         if claim_slot(directory, now, times):
             print(f"Scheduled run starting at {now.isoformat()}", flush=True)
+            command = ([sys.executable, "-u", "-m", "workflow.daily_pipeline"]
+                       if os.environ.get("JOB_SCHEDULE_RUNTIME") == "host"
+                       else [sys.executable, "-m", "workflow.worker", "run"])
             result = subprocess.run([
-                sys.executable, "-m", "workflow.worker", "run",
+                *command,
                 "--source", "linkedin", "--source", "seek", "--source", "indeed",
             ], check=False)
             print(f"Scheduled run finished with exit code {result.returncode}", flush=True)
