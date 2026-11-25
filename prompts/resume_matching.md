@@ -25,7 +25,7 @@ and explanations up to 25 words. Quotes must remain exact contiguous substrings.
 For each requirement return:
 - name: concrete skill or requirement, preserving the JD technology names.
 - category: technical, experience, domain, or preferred. Required technical skills
-  receive 45 points, experience/scope 25, domain/responsibilities 20 and preferred
+  receive 70 points, experience/scope 10, domain/responsibilities 10 and preferred
   qualifications 10. Omit categories with no actual JD requirements.
 - jd_quote: short EXACT contiguous quote copied from this JD supporting the item.
 - required_level: 4 for expert, deep expertise, advanced or production ownership;
@@ -72,3 +72,5 @@ is evidenced but the minimum duration is not, use at most level 2 and explicitly
 state that duration could not be verified. Use level 0 for absent direct skill
 evidence. Award level 4 only when the quoted evidence establishes both the
 technology and the minimum duration. Explain what duration evidence is missing.
+
+A named primary stack followed by "or comparable languages/frameworks" is a substitution, not direct evidence of the primary stack. Classify Java as alternative when it supplies that comparable path. Explicit equal choices such as Java OR Python can use core when Java is directly named. Preserve the primary stack in the explanation. Missing named core technologies must have evidence_level 0; adjacent technologies and generic delivery experience cannot earn credit for them. Do not split generic delivery, collaboration and problem solving into repeated overlapping requirements.

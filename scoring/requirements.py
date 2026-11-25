@@ -2,7 +2,7 @@
 import re
 import unicodedata
 
-CATEGORY_POINTS = {"technical": 45, "experience": 25, "domain": 20, "preferred": 10}
+CATEGORY_POINTS = {"technical": 70, "experience": 10, "domain": 10, "preferred": 10}
 CATEGORY_LABELS = {"technical": "Required technical skills", "experience": "Experience and scope",
                    "domain": "Domain and responsibilities", "preferred": "Preferred qualifications"}
 LEVELS = {0: "No evidence", 1: "Familiarity / exposure", 2: "Working knowledge",
@@ -79,6 +79,12 @@ def calculate_requirements(items, description, resume):
                            poster_requirement=poster_requirement,
                            status="met" if credit == 1 else "partial" if credit else "unverified"))
     score = round(sum(item["earned"] for item in ledger), 2)
+    core = [item for item in ledger if item["category"] == "technical" and item["required_level"] >= 3]
+    core_total = sum(item["available"] for item in core)
+    core_credit = sum(item["earned"] for item in core) / core_total if core_total else 1
+    core_cap = 59 if core_credit < 0.5 else 74 if core_credit < 0.75 else 100
+    uncapped_score = score
+    score = min(score, core_cap)
     breakdown = ", ".join(
         f"{CATEGORY_LABELS[c]} {sum(i['earned'] for i in ledger if i['category'] == c and not i['poster_requirement']):.2f}/{CATEGORY_POINTS[c]*normalization:.2f}"
         for c in CATEGORY_POINTS if c in totals
@@ -87,4 +93,4 @@ def calculate_requirements(items, description, resume):
         earned = sum(item["earned"] for item in ledger if item["poster_requirement"])
         poster_breakdown = f"Job poster minimums {earned:.2f}/{100*poster_share:.2f}"
         breakdown = ", ".join(part for part in (poster_breakdown, breakdown) if part)
-    return score, {"version": 1, "base_score": score, "requirements": ledger}, breakdown
+    return score, {"version": 2, "base_score": score, "uncapped_score": uncapped_score, "core_coverage": core_credit, "core_cap": core_cap, "requirements": ledger}, breakdown

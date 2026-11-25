@@ -10,6 +10,6 @@ visible_min_score = 60
 
 [scoring.java_factors]
 core = 1.0
-alternative = 1.0
+alternative = 0.85
 peripheral = 0.8
 absent = 0.75
