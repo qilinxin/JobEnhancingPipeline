@@ -66,11 +66,11 @@ def codex_json(prompt, output_schema, *, web_search=False, images=()):
         schema.write_text(json.dumps(output_schema), encoding="utf-8")
         env = {name: value for name, value in os.environ.items() if not name.startswith("PG")}
         search_args = ["--search"] if web_search else ["-c", 'web_search="disabled"']
-        image_args = [part for path in images for part in ("--image", str(path))]
+        image_args = [part for path in images for part in ("--image", str(Path(path).resolve()))]
         subprocess.run(
             [codex, *search_args, "-a", "never", "exec", "--sandbox", "read-only",
-             "--skip-git-repo-check", "--ephemeral", "--output-schema", str(schema),
-             "--output-last-message", str(output), *image_args, "-"],
+             "--skip-git-repo-check", "--ephemeral", *image_args, "--output-schema", str(schema),
+             "--output-last-message", str(output), "-"],
             input=prompt,
             cwd=directory, env=env, text=True, stdout=subprocess.DEVNULL,
             stderr=None if web_search else subprocess.PIPE,
