@@ -107,6 +107,21 @@ def build_resume(template, plan, destination):
     doc=Document(template)
     roles,_=inventory(doc)
     originals=list(doc.paragraphs)
+    for paragraph in originals:
+        if not paragraph.runs:
+            continue
+        first = paragraph.runs[0]
+        if re.match(r"^-[A-Za-z]", first.text):
+            first.text = "- " + first.text[1:]
+        if first.text.startswith("Description:") and not first.bold:
+            label, body = first.text.split(":", 1)
+            label_run = deepcopy(first._r)
+            first._r.addprevious(label_run)
+            from docx.text.run import Run
+            prefix = Run(label_run, paragraph)
+            prefix.text = label + ":"
+            prefix.bold = True
+            first.text = body
     # The approved five-role layout groups the two latest roles on page one.
     if len(roles)==5:
         originals[roles[2]['role_index']-1].paragraph_format.page_break_before=True
