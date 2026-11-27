@@ -101,7 +101,9 @@ def main():
     parser.add_argument("--source", action="append", choices=SOURCES,
                         help="Select sources explicitly. Repeat for multiple boards. Default: LinkedIn and SEEK.")
     parser.add_argument("--min-score", type=int, choices=range(101), metavar="0-100", default=SETTINGS["workflow"]["min_document_score"])
-    parser.add_argument("--skip-documents", action="store_true", help="Stop after collecting, reviewing and scoring.")
+    document_mode = parser.add_mutually_exclusive_group()
+    document_mode.add_argument("--documents-only", action="store_true", help="Prepare documents for jobs already scored today.")
+    document_mode.add_argument("--skip-documents", action="store_true", help="Stop after collecting, reviewing and scoring.")
     parser.add_argument("--limit-per-source", type=int, help="Bound a manual smoke run; omitted for complete scheduled collection.")
     args = parser.parse_args()
     if args.limit_per_source is not None and args.limit_per_source < 1:
@@ -114,14 +116,16 @@ def main():
             if not locked:
                 print("A Job Library pipeline is already running.", file=sys.stderr)
                 return 1
-            run_ids = []
-            failed = collect_sources(args.cdp, tuple(dict.fromkeys(args.source or DEFAULT_SOURCES)), run_ids, args.limit_per_source)
-            print("Reviewing companies.")
-            for run_id in run_ids:
-                failed |= bool(review_run(run_id))
-            print("Scoring resume matches.")
-            for run_id in run_ids:
-                failed |= bool(score_run(run_id))
+            failed = False
+            if not args.documents_only:
+                run_ids = []
+                failed = collect_sources(args.cdp, tuple(dict.fromkeys(args.source or DEFAULT_SOURCES)), run_ids, args.limit_per_source)
+                print("Reviewing companies.")
+                for run_id in run_ids:
+                    failed |= bool(review_run(run_id))
+                print("Scoring resume matches.")
+                for run_id in run_ids:
+                    failed |= bool(score_run(run_id))
             if not args.skip_documents:
                 print("Preparing application documents.")
                 failed |= prepare_documents(conn, day, args.min_score)

@@ -53,3 +53,11 @@ Official references: [CLI non-interactive execution](https://learn.chatgpt.com/d
 39 regression tests passed. Container checks exercised database access, dedicated CLI authentication, actual structured model output, DOCX/PDF/page-image rendering and model image input. Live small runs saved one SEEK posting and one public LinkedIn posting. A real JD content plan produced a two-page resume and a one-page letter; application validation and model visual/factual QA passed in a private diagnostic folder without overwriting published documents.
 
 Platform state can change independently: after browser restart LinkedIn required sign-in, SEEK's “new to you” filter reported no new results, and Indeed showed an access challenge. These are recorded as source blockers or successful zero results, not hidden with retries or changed filters. The default launcher is containerized even when a source is unavailable.
+
+## Host document runtime
+
+The host scheduler and `./start_job.sh host` use the project virtual environment. Structured document generation is the default on both host and worker. The application builds documents using the running Python interpreter and resolves the renderer before requesting any document plans.
+
+LibreOffice and Poppler are detected in the current PATH, standard macOS installation directories, and the Codex runtime cache. Set `JOB_DOCUMENT_TOOL_DIR` in the launch environment to prioritize a directory containing `soffice` and `pdftoppm`. When native tools are missing, the host starts Docker Desktop if needed and uses the worker image to render files. The render container has no network and does not change the selected job database.
+
+To generate missing documents for today's eligible scored jobs without collecting again, run `./start_job.sh host --documents-only`.

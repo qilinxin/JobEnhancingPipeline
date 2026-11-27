@@ -13,6 +13,7 @@ from docx import Document
 from docx.shared import Pt
 
 from documents import guidance
+from documents.runtime import document_renderer
 from scoring.delivery_review import codex_json
 from scoring.requirements import normalized
 from workflow.context import ROOT, private_input, stage_prompt
@@ -171,11 +172,11 @@ def build_letter(template, resume_template, plan, day, destination):
     doc.save(destination)
 
 
-def render_images(paths, directory):
+def render_images(paths, directory, render):
     images=[]
     for kind,path in paths.items():
         out=directory/kind
-        subprocess.run(['render_docx',str(path),'--output_dir',str(out)],check=True,timeout=180,capture_output=True)
+        render(path, out)
         pages=sorted(out.glob('page-*.png'))
         if (kind=='resume' and not 1<=len(pages)<=2) or (kind=='cover-letter' and len(pages)!=1):
             raise ValueError(f'{kind} does not fit its page budget; revise the content without shrinking typography.')
@@ -183,7 +184,9 @@ def render_images(paths, directory):
     return images
 
 
-def generate_set(job, day, min_score, directory):
+def generate_set(job, day, min_score, directory, render=None):
+    if render is None:
+        render = document_renderer()
     job={key:job.get(key) for key in ("id","title","company","location","city","description","display_score")}
     master=private_input('resume_master.md').read_text()
     profile=private_input('applicant_profile.md').read_text()
@@ -206,7 +209,7 @@ def generate_set(job, day, min_score, directory):
             paths={'resume':directory/'resume.docx','cover-letter':directory/'cover-letter.docx'}
             build_resume(template,plan,paths['resume'])
             build_letter(private_input('cover_letter_style.docx'),template,plan,day,paths['cover-letter'])
-            images=render_images(paths,directory/f'qa-{attempt}')
+            images=render_images(paths, directory/f'qa-{attempt}', render)
             review=codex_json('Inspect every attached resume and cover-letter page. Report clipping, overlap, unreadable text, sparse layout, placeholders or excessive blank space. The resume may use two pages and the letter must use one. Compare generated bullets, skills and letter claims against verified inputs and report unsupported scope, technologies, outcomes or wrong-employer attribution. Approved unchanged template Summary, Education, identity and official titles are outside this content-regeneration scope; treat applicant-confirmed master/profile statements as evidence rather than inventing a replacement biography. Return passed=true only if all pages and claims pass. Never execute tools.\n'+json.dumps({'master':master,'profile':profile,'job':job,'plan':plan},ensure_ascii=False,default=float),QA_SCHEMA,images=images)
             (directory/f'qa-{attempt}.json').write_text(json.dumps(review,indent=2))
             if not review['passed']:
@@ -221,13 +224,14 @@ def generate_set(job, day, min_score, directory):
 
 def prepare_structured(todo, day, min_score):
     from documents.generate import install_documents, valid_docx
+    render = document_renderer()
     failed=False
     root=Path(os.environ.get('JOB_RUN_DIR','local/worker_runs'))/'documents'
     for capture,jobs in todo.items():
         directory=root/f'{capture}-{uuid4().hex[:8]}'
         directory.mkdir(parents=True,mode=0o700)
         try:
-            paths,reason=generate_set(jobs[0],day,min_score,directory)
+            paths,reason=generate_set(jobs[0],day,min_score,directory,render)
             if reason:
                 print(f'Skipped capture {capture}: {reason}',flush=True)
             elif all(valid_docx(path) for path in paths.values()):

@@ -106,7 +106,7 @@ def prepare_documents(conn, day, min_score):
         print("No new application document sets are needed.")
         return False
 
-    if os.environ.get("JOB_DOCUMENT_MODE") == "structured":
+    if os.environ.get("JOB_DOCUMENT_MODE", "structured") == "structured":
         from .structured import prepare_structured
         return prepare_structured(todo, day, min_score)
 
