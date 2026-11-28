@@ -7,6 +7,7 @@ RUN pip install --no-cache-dir -r requirements.lock \
     && useradd --uid 10001 --gid jobapp --no-create-home jobapp
 COPY collector/ /app/collector/
 COPY config/ /app/config/
+COPY core/ /app/core/
 COPY documents/ /app/documents/
 COPY prompts/ /app/prompts/
 COPY scoring/ /app/scoring/

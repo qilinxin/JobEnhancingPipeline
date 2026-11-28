@@ -5,6 +5,7 @@ Collect LinkedIn, SEEK and Indeed job descriptions, filter and score them agains
 ## Project layout
 
 - [workflow/](workflow/) runs the daily steps in order. Start with [start_job.sh](start_job.sh).
+- [core/](core/) holds the shared settings, prompt loading and Codex CLI wrapper. It imports no other project package.
 - [collector/](collector/) contains separate [LinkedIn](collector/linkedin.py), [SEEK](collector/seek.py) and [Indeed](collector/indeed.py) adapters. SEEK and Indeed share the browser reading and storage loop.
 - [storage/](storage/) writes captures, classifies repeats and maintains PostgreSQL. The [SQL files](storage/sql/) include the schema, migrations and verification query.
 - [scoring/](scoring/) runs company review and resume matching.
@@ -18,6 +19,10 @@ Use `./collector/start_collection.sh` for interactive collection or browser setu
 The Python entry points `run.py`, `linkedin_storage.py` and `jobs_web.py` remain available
 for direct collection, database commands and the web server.
 See [the prompt and rule index](prompts/README.md) for the persisted workflow policy.
+
+Imports point one way: `storage` uses `core`, `scoring` uses `storage`, and `documents` uses `scoring`.
+`collector` uses only `core` and `storage`. `web` and `workflow` sit on top and nothing imports them.
+[The import direction test](tests/test_import_direction.py) enforces these rules.
 
 The pipeline ends with document generation. Applying through a job site would
 be a separate workflow for opening the application form, uploading documents,

@@ -2,19 +2,17 @@
 
 import argparse
 import json
-import os
-import shutil
 import subprocess
 import sys
 from itertools import batched
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
 from psycopg import Error
 from psycopg.rows import dict_row
 
-from workflow.context import stage_prompt
+from core.codex import codex_json
+from core.context import stage_prompt
 
 from storage.title_blacklist import TITLE_ALLOWED
 from storage.metadata import posting_fields
@@ -54,29 +52,6 @@ def research(captures):
         })
 
     return codex_json(INSTRUCTIONS + json.dumps(jobs, ensure_ascii=False), OUTPUT_SCHEMA, web_search=True)["reviews"]
-
-
-def codex_json(prompt, output_schema, *, web_search=False, images=()):
-    codex = shutil.which("codex")
-    if not codex:
-        raise RuntimeError("Codex CLI is missing from PATH.")
-    with TemporaryDirectory(prefix="job-review-") as directory:
-        schema = Path(directory) / "review-schema.json"
-        output = Path(directory) / "review-result.json"
-        schema.write_text(json.dumps(output_schema), encoding="utf-8")
-        env = {name: value for name, value in os.environ.items() if not name.startswith("PG")}
-        search_args = ["--search"] if web_search else ["-c", 'web_search="disabled"']
-        image_args = [part for path in images for part in ("--image", str(Path(path).resolve()))]
-        subprocess.run(
-            [codex, *search_args, "-a", "never", "exec", "--sandbox", "read-only",
-             "--skip-git-repo-check", "--ephemeral", *image_args, "--output-schema", str(schema),
-             "--output-last-message", str(output), "-"],
-            input=prompt,
-            cwd=directory, env=env, text=True, stdout=subprocess.DEVNULL,
-            stderr=None if web_search else subprocess.PIPE,
-            check=True, timeout=900,
-        )
-        return json.loads(output.read_text(encoding="utf-8"))
 
 
 def https_source(url):

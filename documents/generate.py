@@ -17,7 +17,8 @@ from psycopg.rows import dict_row
 
 from storage.metadata import posting_fields
 from storage.visibility import DISPLAY_SCORE, SYDNEY, VISIBLE_CAPTURES
-from workflow.context import private_input, stage_prompt, read_prompt
+from core.codex import codex_environment, codex_executable
+from core.context import private_input, stage_prompt, read_prompt
 from . import guidance
 from .rendering import verify_rendered
 from .files import GENERATED_DOCUMENTS, PROJECT_ROOT, document_file
@@ -110,9 +111,7 @@ def prepare_documents(conn, day, min_score):
         from .structured import prepare_structured
         return prepare_structured(todo, day, min_score)
 
-    codex = shutil.which("codex")
-    if not codex:
-        raise RuntimeError("Codex CLI is missing from PATH.")
+    codex = codex_executable()
     with TemporaryDirectory(prefix="job-documents-") as directory:
         stage = Path(directory)
         for name in (guidance.RESUME_MASTER, guidance.APPLICANT_PROFILE, TEMPLATE,
@@ -127,11 +126,10 @@ def prepare_documents(conn, day, min_score):
         )
         if os.environ.get("JOB_REQUIRE_RENDER") == "1":
             prompt += "\n\n" + read_prompt("document_runtime")
-        env = {name: value for name, value in os.environ.items() if not name.startswith("PG")}
         result = subprocess.run(
             [codex, "-a", "never", "-c", 'web_search="disabled"', "exec", "--sandbox", "workspace-write",
              "--skip-git-repo-check", "--ephemeral", "-"],
-            cwd=stage, input=prompt, text=True, env=env, timeout=1800, check=False,
+            cwd=stage, input=prompt, text=True, env=codex_environment(), timeout=1800, check=False,
         )
         skipped_path = stage / "skipped.json"
         skipped = json.loads(skipped_path.read_text(encoding="utf-8")) if skipped_path.is_file() else {}

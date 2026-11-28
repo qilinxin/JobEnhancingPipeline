@@ -22,10 +22,10 @@ These inputs are ignored by Git and excluded from the application image. The pub
 Run from the project root:
 
 ```sh
-python -m workflow.context check
-python -m workflow.context check --public-only
-python -m workflow.context show --stage resume_matching
-python -m workflow.context export --output local/backups/private-context.tar.gz
+python -m core.context check
+python -m core.context check --public-only
+python -m core.context show --stage resume_matching
+python -m core.context export --output local/backups/private-context.tar.gz
 ```
 
 `show` prints shared rules plus the selected stage; document generation additionally expands its four guidance fragments and QA rules at runtime. Export includes only the four named private inputs and a SHA-256 manifest, never credentials, database connection profiles, browser sessions or generated applications. It refuses to overwrite an existing archive. The archive contains personal data: transfer it privately, never commit it. Extract your own trusted archive into a new private mount, compare its files with the manifest, restrict permissions, and set `JOB_PRIVATE_DIR` there. A separately restored database is still required.

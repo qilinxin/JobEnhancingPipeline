@@ -21,6 +21,7 @@ RUN pip install --no-cache-dir -r /tmp/app-requirements.lock -r /tmp/worker-requ
     && chown -R jobapp:jobapp /home/jobapp /browser-data /app/local
 COPY collector/ /app/collector/
 COPY config/ /app/config/
+COPY core/ /app/core/
 COPY documents/ /app/documents/
 COPY prompts/ /app/prompts/
 COPY scoring/ /app/scoring/

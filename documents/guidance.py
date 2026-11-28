@@ -1,5 +1,5 @@
 """Compatibility adapter: authoring rules live in versioned prompt files."""
-from workflow.context import ROOT, private_input, read_prompt
+from core.context import ROOT, private_input, read_prompt
 
 DIRECT_MIN_SCORE = 75
 # Displayed scores already include the client-delivery penalty.

@@ -1,6 +1,6 @@
 # Versioned pipeline prompts
 
-Fresh worker entry point: `docs/CONTAINER_CONTEXT.md`. Shared guardrails: `shared_rules.md`. Prompt registry, private path resolution, inspection and private export: `workflow/context.py`.
+Fresh worker entry point: `docs/CONTAINER_CONTEXT.md`. Shared guardrails: `shared_rules.md`. Prompt registry, private path resolution, inspection and private export: `core/context.py`.
 
 - `daily_job_pipeline.md`: orchestration SOP; `collection.md`: source collection and recovery rules.
 - `company_review.md`: employer delivery-model research; `schemas/company_review.json`: actual runtime output contract.

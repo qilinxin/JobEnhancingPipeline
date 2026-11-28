@@ -12,8 +12,6 @@ from urllib.parse import parse_qs, urljoin, urlsplit, urlunsplit
 from psycopg import Error as DatabaseError
 
 from collector.job_boards import BoardAccessError, board_cards, collect_board_cards, source_for_url
-from scoring.delivery_review import review_run
-from scoring.match_review import score_run
 from storage.title_blacklist import title_exclusion_filter
 from storage.postgres import captured_urls, collection_run, connect, save_capture
 
@@ -249,7 +247,8 @@ def read_job(page, card, expected):
     }
 
 
-def collect(page, args, playwright_error, *, defer_postprocessing=False, run_ids=None):
+def collect(page, args, playwright_error, *, postprocess=None, run_ids=None):
+    """Save one search tab. `postprocess(run_id)` runs after collection when the caller supplies it."""
     source = source_for_url(page.url)
     if source:
         cards = board_cards(page, source, args.title)
@@ -271,18 +270,11 @@ def collect(page, args, playwright_error, *, defer_postprocessing=False, run_ids
             else:
                 result = collect_cards(page, args, playwright_error, conn, run)
     except (StopCollection, BoardAccessError, playwright_error):
-        if not defer_postprocessing and run is not None and run.saved:
-            postprocess_run(run.id, args.score_with_codex)
+        if postprocess and run is not None and run.saved:
+            postprocess(run.id)
         raise
-    postprocess_result = 0 if defer_postprocessing else postprocess_run(run.id, args.score_with_codex)
+    postprocess_result = postprocess(run.id) if postprocess else 0
     return result or postprocess_result
-
-
-def postprocess_run(run_id, score_with_codex):
-    review_result = review_run(run_id)
-    if review_result:
-        return review_result
-    return score_run(run_id) if score_with_codex else 0
 
 
 def page_cards(page, title_filter, *, excluded_title=None):
@@ -391,7 +383,8 @@ def collect_cards(page, args, playwright_error, conn, run):
     return int(failed > 0 and (args.all_pages or run.saved == 0))
 
 
-def main():
+def main(postprocess=None):
+    """Collect one tab. `postprocess(run_id, score_with_codex)` adds the review and scoring steps."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cdp", default="http://127.0.0.1:9222")
     parser.add_argument("--source", choices=("linkedin", "indeed", "seek"), default="linkedin")
@@ -401,8 +394,9 @@ def main():
     parser.add_argument("--all-pages", action="store_true", help="Collect all results from the current page onward.")
     parser.add_argument("--title", help="Collect only jobs whose card title contains this text.")
     parser.add_argument("--run-id", type=int, help="Reuse this database run ID when retrying.")
-    parser.add_argument("--score-with-codex", action="store_true",
-                        help="Send the resume text and job descriptions to Codex for match scoring.")
+    if postprocess:
+        parser.add_argument("--score-with-codex", action="store_true",
+                            help="Send the resume text and job descriptions to Codex for match scoring.")
     args = parser.parse_args()
     if args.all_pages and args.source == "indeed":
         parser.error("--all-pages is currently available for LinkedIn and SEEK.")
@@ -436,7 +430,8 @@ def main():
             tab = 1 if args.tab is None else args.tab
             if not 1 <= tab <= len(pages):
                 raise StopCollection("Invalid tab number. Run --list-tabs again.")
-            return collect(pages[tab - 1], args, Error)
+            after_run = (lambda run_id: postprocess(run_id, args.score_with_codex)) if postprocess else None
+            return collect(pages[tab - 1], args, Error, postprocess=after_run)
     except (StopCollection, Error, DatabaseError, OSError, ValueError) as exc:
         print(f"Collection stopped | {exc}", file=sys.stderr)
         return 1

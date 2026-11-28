@@ -11,7 +11,7 @@ import sys
 import tempfile
 from uuid import uuid4
 
-from workflow.context import check as context_check
+from core.context import check as context_check
 
 
 def preflight(browser=True):
@@ -51,7 +51,7 @@ def selftest(model=False, documents=False):
         subprocess.run(['render_docx',str(source),'--output_dir',str(Path(directory)/'rendered')], check=True, timeout=180)
         print('DOCX creation and PDF/page-image rendering passed.', flush=True)
     if model:
-        from scoring.delivery_review import codex_json
+        from core.codex import codex_json
         schema = {'type':'object','properties':{'ready':{'type':'boolean'}},'required':['ready'],'additionalProperties':False}
         result = codex_json('Return ready=true. This is a minimal structured-output container integration check.',schema)
         if result != {'ready':True}:
@@ -62,7 +62,7 @@ def selftest(model=False, documents=False):
         root.mkdir(parents=True,mode=0o700)
         from docx import Document
         from documents.structured import QA_SCHEMA
-        from scoring.delivery_review import codex_json
+        from core.codex import codex_json
         doc=Document()
         doc.add_heading('Container document check',0)
         doc.add_paragraph('Synthetic diagnostic content. No applicant data is used.')

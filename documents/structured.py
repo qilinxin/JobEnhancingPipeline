@@ -12,11 +12,11 @@ from uuid import uuid4
 from docx import Document
 from docx.shared import Pt
 
+from core.codex import codex_json
+from core.context import ROOT, private_input, stage_prompt
 from documents import guidance
 from documents.runtime import document_renderer
-from scoring.delivery_review import codex_json
 from scoring.requirements import normalized
-from workflow.context import ROOT, private_input, stage_prompt
 
 PLAN_SCHEMA = json.loads((ROOT/'prompts/schemas/document_plan.json').read_text())
 QA_SCHEMA = {'type':'object','additionalProperties':False,

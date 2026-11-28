@@ -3,7 +3,7 @@
 from zoneinfo import ZoneInfo
 
 from .title_blacklist import TITLE_ALLOWED
-from workflow.settings import SETTINGS
+from core.settings import SETTINGS
 
 CLIENT_DELIVERY_PENALTY = int(SETTINGS["scoring"]["client_delivery_penalty"])
 VISIBLE_MIN_SCORE = int(SETTINGS["scoring"]["visible_min_score"])

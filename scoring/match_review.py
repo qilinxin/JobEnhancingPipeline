@@ -15,16 +15,15 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from .requirements import calculate_requirements, CATEGORY_POINTS
 
-from documents.guidance import RESUME_MASTER
-from workflow.context import stage_prompt
+from core.codex import codex_json
+from core.context import private_input, stage_prompt
+from core.settings import SETTINGS
 
 from storage.title_blacklist import TITLE_ALLOWED
 from storage.metadata import posting_fields
 from storage.postgres import connect
-from .delivery_review import codex_json
-from workflow.settings import SETTINGS
 
-RESUME_PATH = Path(__file__).resolve().parents[1] / RESUME_MASTER
+RESUME_PATH = private_input("resume_master.md")
 JAVA_FACTORS = SETTINGS["scoring"]["java_factors"]
 REQUIREMENT_FIELDS = {"name": "string", "category": "string", "jd_quote": "string",
                       "required_level": "integer", "evidence_level": "integer",

@@ -18,7 +18,7 @@ from scoring.delivery_review import review_run
 from scoring.match_review import score_run
 from storage.postgres import connect, search_url_without_selection, collection_run
 from storage.visibility import SYDNEY
-from .settings import SETTINGS
+from core.settings import SETTINGS
 
 SOURCES = ("linkedin", "seek", "indeed")
 DEFAULT_SOURCES = tuple(SETTINGS["workflow"]["sources"])
@@ -80,11 +80,9 @@ def collect_sources(cdp, sources, run_ids, limit_per_source=None):
                         continue
                     args = argparse.Namespace(
                         run_id=None, title=None, all_pages=source != "indeed" and limit_per_source is None,
-                        limit=limit_per_source if limit_per_source is not None else (100 if source == "indeed" else None), score_with_codex=False,
+                        limit=limit_per_source if limit_per_source is not None else (100 if source == "indeed" else None),
                     )
-                    result = linkedin.collect(
-                        page, args, BrowserError, defer_postprocessing=True, run_ids=run_ids,
-                    )
+                    result = linkedin.collect(page, args, BrowserError, run_ids=run_ids)
                     failed |= bool(result)
                 except (BrowserError, DatabaseError, OSError, ValueError, linkedin.StopCollection) as error:
                     print(f"{source} collection stopped: {str(error).splitlines()[0]}", file=sys.stderr)

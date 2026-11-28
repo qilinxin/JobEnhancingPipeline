@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from workflow.context import PRIVATE_FILES, check, export_private, private_input, stage_prompt
+from core.context import PRIVATE_FILES, check, export_private, private_input, stage_prompt
 
 
 class ContextTests(unittest.TestCase):

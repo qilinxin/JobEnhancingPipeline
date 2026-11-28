@@ -7,7 +7,7 @@ import subprocess
 import sys
 from time import monotonic, sleep
 
-from workflow.context import ROOT
+from core.context import ROOT
 
 IMAGE = "jobenhancingpipeline-worker:local"
 
