@@ -39,6 +39,18 @@ def apply(conn, filename):
     print(f"Applied {filename}", flush=True)
 
 
+def provision_login(conn, username, password):
+    """Create the limited application login, or refresh the password of an existing limited one."""
+    elevated = conn.execute("SELECT rolsuper OR rolcreatedb OR rolcreaterole FROM pg_roles WHERE rolname=%s", (username,)).fetchone()
+    if elevated is None:
+        conn.execute(sql.SQL("CREATE ROLE {} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD {}").format(sql.Identifier(username), sql.Literal(password)))
+        return
+    if elevated[0]:
+        raise RuntimeError("The application login has administrator attributes. Remove them before migrating.")
+    # A managed database administrator cannot restate SUPERUSER attributes, so they are checked above instead.
+    conn.execute(sql.SQL("ALTER ROLE {} LOGIN PASSWORD {}").format(sql.Identifier(username), sql.Literal(password)))
+
+
 def adopt_current_schema(conn):
     """Record an exact already-installed schema without rerunning data backfills."""
     if conn.execute("SELECT count(*) FROM public.job_schema_migrations").fetchone()[0]:
@@ -90,9 +102,7 @@ def main(argv=None):
         if username == conn.execute("SELECT current_user").fetchone()[0] or username == "postgres":
             raise RuntimeError("The application login must differ from the migration administrator.")
         with conn.transaction():
-            exists = conn.execute("SELECT 1 FROM pg_roles WHERE rolname=%s", (username,)).fetchone()
-            command = "ALTER ROLE" if exists else "CREATE ROLE"
-            conn.execute(sql.SQL(command + " {} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD {}").format(sql.Identifier(username), sql.Literal(password)))
+            provision_login(conn, username, password)
             conn.execute(sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(sql.Identifier(os.environ.get("PGDATABASE", "resume_db")), sql.Identifier(username)))
             conn.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(sql.Identifier(username)))
             conn.execute(sql.SQL("REVOKE ALL ON ALL TABLES IN SCHEMA public FROM {}").format(sql.Identifier(username)))

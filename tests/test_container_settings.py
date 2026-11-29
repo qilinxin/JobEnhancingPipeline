@@ -8,7 +8,9 @@ from unittest.mock import patch
 
 from storage.postgres import environment_password, database_options
 from web.app import public_origins
-from storage.migrate import main as migrate, migration_body
+from unittest.mock import MagicMock
+
+from storage.migrate import main as migrate, migration_body, provision_login
 
 
 class ContainerSettingsTests(unittest.TestCase):
@@ -49,6 +51,26 @@ class ContainerSettingsTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 migrate([])
             connect.assert_not_called()
+
+    def test_application_login_is_created_limited_and_refreshed_without_superuser_attributes(self):
+        def statement(conn):
+            return conn.execute.call_args.args[0].as_string()
+
+        conn = MagicMock()
+        conn.execute.return_value.fetchone.return_value = None
+        provision_login(conn, "resume_app", "example-test-secret")
+        self.assertIn("CREATE ROLE", statement(conn))
+        self.assertIn("NOSUPERUSER NOCREATEDB NOCREATEROLE", statement(conn))
+        conn = MagicMock()
+        conn.execute.return_value.fetchone.return_value = (False,)
+        provision_login(conn, "resume_app", "example-test-secret")
+        self.assertIn("ALTER ROLE", statement(conn))
+        self.assertNotIn("SUPERUSER", statement(conn))
+        conn = MagicMock()
+        conn.execute.return_value.fetchone.return_value = (True,)
+        with self.assertRaises(RuntimeError):
+            provision_login(conn, "resume_app", "example-test-secret")
+        self.assertEqual(conn.execute.call_count, 1)
 
     def test_outer_sql_transaction_preserves_function_blocks(self):
         body = "-- migration\nBEGIN;\nCREATE FUNCTION f() RETURNS void LANGUAGE plpgsql AS $$ BEGIN RETURN; END; $$;\nCOMMIT;"

@@ -170,6 +170,44 @@ Resources:
               awslogs-group: !Ref LogGroup
               awslogs-region: !Ref AWS::Region
               awslogs-stream-prefix: import
+  MigrateTask:
+    # Applies pending schema migrations and permissions without restoring data.
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: job-enhancing-migrate
+      RequiresCompatibilities: [FARGATE]
+      RuntimePlatform:
+        CpuArchitecture: ARM64
+        OperatingSystemFamily: LINUX
+      NetworkMode: awsvpc
+      Cpu: '256'
+      Memory: '512'
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      ContainerDefinitions:
+        - Name: migrate
+          Image: !Ref WebImage
+          Essential: true
+          Command: [python, -m, storage.migrate]
+          Environment:
+            - Name: PGHOST
+              Value: !Ref DatabaseHost
+            - Name: PGDATABASE
+              Value: resume_db
+            - Name: PGUSER
+              Value: postgres
+            - Name: PGSSLMODE
+              Value: require
+          Secrets:
+            - Name: PGPASSWORD
+              ValueFrom: !Sub '${DatabaseMasterSecretArn}:password::'
+            - Name: APP_DB_PASSWORD
+              ValueFrom: !Ref AppPassword
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref LogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: migrate
 Outputs:
   ArchiveBucket:
     Value: !Ref ArchiveBucket
@@ -179,3 +217,5 @@ Outputs:
     Value: !Ref AppPassword
   RestoreTask:
     Value: !Ref RestoreTask
+  MigrateTask:
+    Value: !Ref MigrateTask
