@@ -76,7 +76,9 @@ Resources:
             Statement:
               - Effect: Allow
                 Action: s3:GetObject
-                Resource: !Sub '${ArchiveBucket.Arn}/jobs.dump'
+                Resource:
+                  - !Sub '${ArchiveBucket.Arn}/jobs.dump'
+                  - !Sub '${ArchiveBucket.Arn}/sync.dump'
   RestoreTask:
     Type: AWS::ECS::TaskDefinition
     Properties:
@@ -208,6 +210,85 @@ Resources:
               awslogs-group: !Ref LogGroup
               awslogs-region: !Ref AWS::Region
               awslogs-stream-prefix: migrate
+  SyncTask:
+    # Replaces the job data tables with a data-only archive from the host database.
+    # Accounts, sessions, visitor statistics and the migration ledger are not touched.
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: job-enhancing-sync
+      RequiresCompatibilities: [FARGATE]
+      RuntimePlatform:
+        CpuArchitecture: ARM64
+        OperatingSystemFamily: LINUX
+      NetworkMode: awsvpc
+      Cpu: '512'
+      Memory: '1024'
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      TaskRoleArn: !GetAtt ArchiveRole.Arn
+      Volumes:
+        - Name: archive
+      ContainerDefinitions:
+        - Name: fetch
+          Image: public.ecr.aws/aws-cli/aws-cli:latest
+          Essential: false
+          EntryPoint: [/bin/sh, -ec]
+          Command:
+            - !Sub 'aws s3 cp s3://${ArchiveBucket}/sync.dump /archive/sync.dump --no-progress && chmod 644 /archive/sync.dump'
+          MountPoints:
+            - SourceVolume: archive
+              ContainerPath: /archive
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref LogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: sync
+        - Name: sync
+          Image: public.ecr.aws/docker/library/postgres:17-bookworm
+          Essential: true
+          DependsOn:
+            - ContainerName: fetch
+              Condition: SUCCESS
+          EntryPoint: [/bin/sh, -ec]
+          Command:
+            # Row triggers stay off during the load: they would recompute stored
+            # duplicate links. One transaction, so a failed load changes nothing.
+            - |
+              tables="linkedin_job_captures linkedin_jobs linkedin_collection_runs linkedin_searches linkedin_company_blacklist linkedin_title_blacklist"
+              counts() { for t in $tables; do echo "$1 $t $(psql -Atc "SELECT count(*) FROM public.$t")"; done; }
+              counts before
+              {
+                echo 'BEGIN;'
+                for t in $tables; do echo "ALTER TABLE public.$t DISABLE TRIGGER USER;"; done
+                echo 'TRUNCATE public.linkedin_job_captures, public.linkedin_jobs, public.linkedin_collection_runs, public.linkedin_searches, public.linkedin_company_blacklist, public.linkedin_title_blacklist;'
+                pg_restore --data-only --no-owner --no-privileges -f - /archive/sync.dump
+                for t in $tables; do echo "ALTER TABLE public.$t ENABLE TRIGGER USER;"; done
+                echo 'COMMIT;'
+              } | psql -q -v ON_ERROR_STOP=1 >/dev/null
+              counts after
+              echo 'Job data sync finished.'
+          Environment:
+            - Name: PGHOST
+              Value: !Ref DatabaseHost
+            - Name: PGDATABASE
+              Value: resume_db
+            - Name: PGUSER
+              Value: postgres
+            - Name: PGSSLMODE
+              Value: require
+          Secrets:
+            - Name: PGPASSWORD
+              ValueFrom: !Sub '${DatabaseMasterSecretArn}:password::'
+          MountPoints:
+            - SourceVolume: archive
+              ContainerPath: /archive
+              ReadOnly: true
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref LogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: sync
 Outputs:
   ArchiveBucket:
     Value: !Ref ArchiveBucket
@@ -219,3 +300,5 @@ Outputs:
     Value: !Ref RestoreTask
   MigrateTask:
     Value: !Ref MigrateTask
+  SyncTask:
+    Value: !Ref SyncTask

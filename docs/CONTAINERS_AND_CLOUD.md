@@ -162,6 +162,23 @@ The public demo runs the web image on ECS Fargate in `ap-southeast-2`. Stack nam
 
 The service starts the new task before stopping the old one, and its deployment circuit breaker rolls back a task that fails health checks. To roll back by hand, update the web stack with the previous image tag.
 
+## Refresh the AWS job data from the host database
+
+The `job-enhancing-sync` task replaces the six job data tables in the cloud database with the host's current contents. Accounts, sessions, visitor statistics and the migration ledger stay as they are. Generated resumes and cover letters are files on the host and are not copied.
+
+1. Take a manual RDS snapshot so the previous state can be restored.
+2. Dump the job data tables only, and upload the archive as `sync.dump` to the `ArchiveBucket` of the `job-enhancing-import` stack. The bucket deletes it after two days.
+
+   ```sh
+   pg_dump -h 127.0.0.1 -U resume_user -d <host database> -Fc --data-only --no-owner --no-privileges \
+     -t linkedin_searches -t linkedin_collection_runs -t linkedin_jobs -t linkedin_job_captures \
+     -t linkedin_company_blacklist -t linkedin_title_blacklist -f sync.dump
+   ```
+
+3. Run the `job-enhancing-sync` task in the web service's subnet and security group. Its log prints the row counts before and after and ends with `Job data sync finished.`
+
+The load runs in one transaction with the row triggers on those tables switched off, because the duplicate trigger would otherwise recompute stored links. A failed load leaves the cloud data unchanged. Both databases must be on the same migrations; run `job-enhancing-migrate` first when the host is ahead.
+
 ## Verification
 
 Run `python3 deployment/local/smoke.py` against the running stack. It creates and
