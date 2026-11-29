@@ -141,6 +141,27 @@ No AWS resources are created by this setup. No cloud completion is claimed.
 References: [Compose startup ordering](https://docs.docker.com/compose/how-tos/startup-order/),
 [official PostgreSQL image](https://hub.docker.com/_/postgres).
 
+## Release a new web version to AWS
+
+The public demo runs the web image on ECS Fargate in `ap-southeast-2`. Stack names start with `job-enhancing-`. Sign in with `aws login` first.
+
+1. Build the web image for ARM64, then add the guest sample documents. The plain image excludes them, and guest downloads fail without this layer.
+
+   ```sh
+   REPO=<account>.dkr.ecr.ap-southeast-2.amazonaws.com/<web repository>
+   SHA=$(git rev-parse --short HEAD)
+   docker build --platform linux/arm64 -t "$REPO:web-$SHA" .
+   docker build --platform linux/arm64 --build-arg BASE="$REPO:web-$SHA" \
+     -f deployment/aws/portfolio.Dockerfile -t "$REPO:portfolio-$SHA" local/public_samples
+   ```
+
+2. Sign Docker in to ECR and push `portfolio-$SHA`.
+3. When the release adds a migration, update the `job-enhancing-import` stack with `deployment/aws/import.yaml` and the new `WebImage`, then run the `job-enhancing-migrate` task in the web service's subnet and security group. Its log must end with `Database migrations and application permissions are ready.` Never run `job-enhancing-import` again: that task restores the database from an archive.
+4. Update the `job-enhancing-web` stack with the new `ImageUri` and keep the other parameters. Review the change set first; it should modify only `WebTask` and `WebService`.
+5. Check `/healthz`, the sign-in page, a guest session and a sample download on the public address.
+
+The service starts the new task before stopping the old one, and its deployment circuit breaker rolls back a task that fails health checks. To roll back by hand, update the web stack with the previous image tag.
+
 ## Verification
 
 Run `python3 deployment/local/smoke.py` against the running stack. It creates and
