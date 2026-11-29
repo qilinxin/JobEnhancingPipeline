@@ -22,6 +22,10 @@ A personal job-search pipeline. It reads job postings, scores each one against a
 
 Python 3.13, PostgreSQL 17, Playwright over the Chrome DevTools Protocol, the Codex CLI for model calls, python-docx and LibreOffice for documents, Docker Compose, and AWS CloudFormation templates for a Fargate deployment. The Job Library runs on the Python standard library HTTP server.
 
+## Prompts for building your own
+
+[Module prompts](docs/MODULE_PROMPTS.md) has two prompts for each module. A build prompt lets an AI coding assistant build that module from scratch. A runtime prompt is the instruction the pipeline sends to a model for company review, match scoring and document planning.
+
 ## Quick start
 
 ```sh
@@ -44,7 +48,7 @@ Python 3.13, PostgreSQL 17, Playwright over the Chrome DevTools Protocol, the Co
 - [scoring/](scoring/) runs company review and resume matching.
 - [documents/](documents/) selects eligible postings and prepares resumes and cover letters.
 - [web/](web/) serves the Job Library and its stylesheet.
-- [docs/](docs/) contains the [collection runbook](docs/RUN_LINKEDIN_COLLECTION.md).
+- [docs/](docs/) contains the [collection runbook](docs/RUN_LINKEDIN_COLLECTION.md) and the [module prompts](docs/MODULE_PROMPTS.md).
 - `local/resume/` holds the private applicant profile, Markdown master and Word templates. `local/generated_documents/<capture-id>/` holds generated files. Git ignores both directories.
 
 Use `./start_all.sh` to prepare the host in one step. It creates the virtual environment when it is missing,
