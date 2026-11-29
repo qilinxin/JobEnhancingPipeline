@@ -65,7 +65,7 @@ def main():
         env["PGPASSWORD"] = source["password"]
     with backup.open("xb") as stream:
         subprocess.run(["pg_dump", "-h", source["host"], "-p", str(source["port"]), "-U", source["user"], "-d", source["dbname"], "-Fc", "--no-owner", "--no-privileges"], env=env, stdout=stream, check=True)
-    subprocess.run([str(ROOT / "start_job.sh"), "services", "restore", str(backup), "--replace", "--adopt-current-schema"], cwd=ROOT, check=True)
+    subprocess.run([str(ROOT / "start_container.sh"), "services", "restore", str(backup), "--replace", "--adopt-current-schema"], cwd=ROOT, check=True)
     with psycopg.connect(**target) as conn:
         after = snapshot(conn)
     with psycopg.connect(**source) as conn:

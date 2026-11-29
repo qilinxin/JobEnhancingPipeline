@@ -2,7 +2,7 @@
 # Start everything the host workflow needs, in order: the Python virtual
 # environment, PostgreSQL, debugging Chrome with the saved searches, and the
 # Job Library. A component that is already running is left as it is.
-# The container equivalent is ./start_job.sh worker up.
+# The container equivalent is ./start_container.sh worker up.
 set -euo pipefail
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
@@ -32,7 +32,7 @@ usage() {
     "  --no-open  Do not open the Job Library in the default browser." \
     "" \
     "Set JOB_WEB_PORT to use a Job Library port other than 8765." \
-    "Run the pipeline afterwards with ./start_job.sh host."
+    "Run the pipeline afterwards with ./start_job.sh."
 }
 
 wait_for() {
@@ -294,7 +294,7 @@ case "$action" in
     ensure_web
     scheduler_status
     codex_status
-    say "" "Everything is ready. Run the pipeline with ./start_job.sh host."
+    say "" "Everything is ready. Run the pipeline with ./start_job.sh."
     if "$open_browser"; then
       if command -v open >/dev/null; then
         open "$web_url"

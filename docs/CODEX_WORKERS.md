@@ -2,35 +2,35 @@
 
 ## Run the pipeline
 
-The default `./start_job.sh` now dispatches to a one-shot Compose worker. The worker executes collection, company review, matching and document generation against the container database. The independent `browser` service runs Chromium with a persistent profile. The web service reads generated documents read-only. No host Python virtual environment, host Chrome process, desktop agent skills or chat history is needed for routine execution.
+`./start_container.sh` dispatches to a one-shot Compose worker. The worker executes collection, company review, matching and document generation against the container database. The independent `browser` service runs Chromium with a persistent profile. The web service reads generated documents read-only. No host Python virtual environment, host Chrome process, desktop agent skills or chat history is needed for routine execution.
 
 ```sh
 # One-time setup on the existing development machine; copies only dedicated runtime inputs.
-./start_job.sh worker setup --from-host
-./start_job.sh worker up
-./start_job.sh worker selftest --model --documents
+./start_container.sh worker setup --from-host
+./start_container.sh worker up
+./start_container.sh worker selftest --model --documents
 
 # Normal complete run; no limit flag in scheduled runs.
-./start_job.sh --source linkedin --source seek --source indeed --min-score 75
+./start_container.sh --source linkedin --source seek --source indeed --min-score 75
 
 # Small diagnostic run, not a replacement for a complete daily scan.
-./start_job.sh worker run --source linkedin --source seek --limit-per-source 1
+./start_container.sh worker run --source linkedin --source seek --limit-per-source 1
 
 # Continue only review/scoring/document stages for completed or partial collections.
-./start_job.sh worker resume --run-id 70 --run-id 71 --date 2026-11-24
+./start_container.sh worker resume --run-id 70 --run-id 71 --date 2026-11-24
 ```
 
 The same PostgreSQL advisory lock covers host and container pipeline runs. `resume` refuses failed, active or cancelled collection batches. Successful previous model results and valid document pairs are reused. Raw logs can contain applicant inputs: inspect them privately under `local/worker_runs/<run>/pipeline.log`; the adjacent atomic `status.json` records start, finish, exit code and outcome. A failed source yields a partial/failure result while other sources proceed. Interrupted containers can leave an unfinished status file; inspect their saved database run IDs before manually resuming. The scheduler invokes this same batch worker entry point.
 
 ## Browser state and access
 
-Open http://localhost:7900/vnc.html and click Connect to use the container browser. This endpoint is published only on host loopback. CDP is internal to the Compose network at `http://browser:9223`, not published to the host. Browser profile, cookies and search URLs live in ignored `local/container_browser/`. Saved search filters seed the first browser start; existing tabs are preserved during a running session. Valid active search URLs are automatically saved to `searches.json`; login redirects never replace them. You can also explicitly save changed filters with `./start_job.sh worker save-searches`.
+Open http://localhost:7900/vnc.html and click Connect to use the container browser. This endpoint is published only on host loopback. CDP is internal to the Compose network at `http://browser:9223`, not published to the host. Browser profile, cookies and search URLs live in ignored `local/container_browser/`. Saved search filters seed the first browser start; existing tabs are preserved during a running session. Valid active search URLs are automatically saved to `searches.json`; login redirects never replace them. You can also explicitly save changed filters with `./start_container.sh worker save-searches`.
 
 The explicit `setup --from-host` migration reads the existing host CDP session and exports only supported job-board cookies/local storage plus active search URLs; it never copies a full Chrome profile. Existing container profiles and worker auth are not overwritten. Login may need to be completed again inside the container. Guest/public LinkedIn search pages are supported where full descriptions are normally visible; unavailable details, sign-in walls, CAPTCHA, HTTP 403/999 and pagination limits are reported, never bypassed. Public search and logged-in semantic search can return different results. Indeed access restrictions are not fixed by Docker.
 
 ## Model calls and document generation
 
-The worker installs pinned Linux Codex CLI `0.171.0`, Node, Python, Chromium, python-docx, Pillow, LibreOffice, Poppler and compatible fonts. Its dedicated `config/worker_codex.toml` is copied once into private runtime storage. Only `auth.json` may be seeded from the host; host agent settings, plugins, skills and chat sessions are not inherited. Auth refreshes stay in `local/container_codex/`. For fresh sign-in use `./start_job.sh worker login` (device-code flow). Treat this directory like a password. It is excluded from Git and image build contexts. An API key is not created or required by this implementation.
+The worker installs pinned Linux Codex CLI `0.171.0`, Node, Python, Chromium, python-docx, Pillow, LibreOffice, Poppler and compatible fonts. Its dedicated `config/worker_codex.toml` is copied once into private runtime storage. Only `auth.json` may be seeded from the host; host agent settings, plugins, skills and chat sessions are not inherited. Auth refreshes stay in `local/container_codex/`. For fresh sign-in use `./start_container.sh worker login` (device-code flow). Treat this directory like a password. It is excluded from Git and image build contexts. An API key is not created or required by this implementation.
 
 Company review and scoring retain their existing JSON contracts and application-side point calculation. Document generation uses `JOB_DOCUMENT_MODE=structured`: the model returns a strict content plan; code validates exact source quotes and employer attribution, then edits approved Word templates. It preserves Summary, Education and official role titles, selects master bullets, and maintains existing skill group labels. Code renders DOCX to PDF/page images. Images plus source evidence are passed back to a model for layout/factual QA; only passing outputs are installed. There is one bounded revision attempt. The model does not run shell commands to author documents; Docker default seccomp, dropped capabilities and `no-new-privileges` remain enabled. No privileged mode, Docker socket mount or sandbox bypass is needed.
 
@@ -44,7 +44,7 @@ Worker/browser services use Compose's `pipeline` profile. `services up` starts o
 
 ## Scheduling and cloud boundary
 
-The Compose scheduler starts with `./start_job.sh worker up`. It runs the same worker at 08:30 and 15:30 Australia/Sydney, including daylight saving changes. It records each attempted slot in the private run mount to prevent duplicate dispatch after a restart. Missed slots are skipped. Check progress with `docker compose --profile pipeline logs scheduler`. Keep Docker running for scheduled execution.
+The Compose scheduler starts with `./start_container.sh worker up`. It runs the same worker at 08:30 and 15:30 Australia/Sydney, including daylight saving changes. It records each attempted slot in the private run mount to prevent duplicate dispatch after a restart. Missed slots are skipped. Check progress with `docker compose --profile pipeline logs scheduler`. Keep Docker running for scheduled execution.
 
 Official references: [CLI non-interactive execution](https://learn.chatgpt.com/docs/non-interactive-mode), [headless authentication and auth-cache copying](https://learn.chatgpt.com/docs/auth), [Playwright Docker runtime](https://playwright.dev/python/docs/docker), [LinkedIn guest search](https://www.linkedin.com/help/linkedin/answer/a529131).
 
@@ -56,8 +56,8 @@ Platform state can change independently: after browser restart LinkedIn required
 
 ## Host document runtime
 
-The host scheduler and `./start_job.sh host` use the project virtual environment. Structured document generation is the default on both host and worker. The application builds documents using the running Python interpreter and resolves the renderer before requesting any document plans.
+The host scheduler and `./start_job.sh` use the project virtual environment. Structured document generation is the default on both host and worker. The application builds documents using the running Python interpreter and resolves the renderer before requesting any document plans.
 
 LibreOffice and Poppler are detected in the current PATH, standard macOS installation directories, and the Codex runtime cache. Set `JOB_DOCUMENT_TOOL_DIR` in the launch environment to prioritize a directory containing `soffice` and `pdftoppm`. When native tools are missing, the host starts Docker Desktop if needed and uses the worker image to render files. The render container has no network and does not change the selected job database.
 
-To generate missing documents for today's eligible scored jobs without collecting again, run `./start_job.sh host --documents-only`.
+To generate missing documents for today's eligible scored jobs without collecting again, run `./start_job.sh --documents-only`.

@@ -30,7 +30,7 @@ case "${1:-help}" in
   restore)
     guard_no_worker
     [[ ( $# == 3 || ( $# == 4 && "$4" == "--adopt-current-schema" ) ) && "$3" == "--replace" && -f "$2" ]] || {
-      printf '%s\n' "Usage: ./start_job.sh services restore <dump-file> --replace [--adopt-current-schema]" >&2; exit 1;
+      printf '%s\n' "Usage: ./start_container.sh services restore <dump-file> --replace [--adopt-current-schema]" >&2; exit 1;
     }
     prepare
     backup "local/backups/before-container-restore-$(date +%Y%m%d-%H%M%S).dump"
@@ -46,9 +46,9 @@ case "${1:-help}" in
     compose up -d --wait
     ;;
   help|--help|-h)
-    printf '%s\n' "Usage: ./start_job.sh services {init|up|down|status|logs|backup [file]|restore file --replace}" \
+    printf '%s\n' "Usage: ./start_container.sh services {init|up|down|status|logs|backup [file]|restore file --replace}" \
       "Compose uses a separate database volume, web port 8768 and database port 55432." \
       "down preserves data. restore replaces only the container database after creating a backup."
     ;;
-  *) printf '%s\n' "Unknown services command. Use ./start_job.sh services help." >&2; exit 1 ;;
+  *) printf '%s\n' "Unknown services command. Use ./start_container.sh services help." >&2; exit 1 ;;
 esac

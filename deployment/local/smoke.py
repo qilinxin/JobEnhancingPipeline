@@ -74,13 +74,13 @@ print('Application role permissions verified.')
             inside = "/app/" + str(sample.relative_to(ROOT))
             subprocess.run(COMPOSE + ["exec", "-T", "web", "python", "-c", "from pathlib import Path; import sys; assert Path(sys.argv[1]).read_bytes()", inside], check=True)
         subprocess.run(COMPOSE + ["restart", "db"], check=True)
-        subprocess.run([str(ROOT / "start_job.sh"), "services", "up"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+        subprocess.run([str(ROOT / "start_container.sh"), "services", "up"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
         assert query(f"SELECT id FROM linkedin_job_captures WHERE id={capture}") == str(capture)
         # Exercise destructive restore only when the database contains our fixture alone.
         if query("SELECT count(*) FROM linkedin_job_captures") == "1":
-            subprocess.run([str(ROOT / "start_job.sh"), "services", "backup", str(backup)], cwd=ROOT, check=True)
+            subprocess.run([str(ROOT / "start_container.sh"), "services", "backup", str(backup)], cwd=ROOT, check=True)
             assert backup.stat().st_size > 0
-            subprocess.run([str(ROOT / "start_job.sh"), "services", "restore", str(backup), "--replace"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+            subprocess.run([str(ROOT / "start_container.sh"), "services", "restore", str(backup), "--replace"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
             assert query(f"SELECT id FROM linkedin_job_captures WHERE id={capture}") == str(capture)
         print("Verified HTTP pages, published-port forms, origin rejection, app permissions, document access, persistence and backup/restore.")
     finally:

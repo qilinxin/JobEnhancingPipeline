@@ -27,7 +27,7 @@ is a backup, not a second live configuration source.
 
 Back up PostgreSQL with `pg_dump -Fc -f /path/to/private-backup.dump resume_db`
 and back up `local/` separately. Keep backups outside the public repository.
-Restore the dump with PostgreSQL tools and restore private applicant files before generating documents. Use `./start_job.sh worker up`, provision dedicated worker authentication and browser state, then run the container self-tests described in `CODEX_WORKERS.md`.
+Restore the dump with PostgreSQL tools and restore private applicant files before generating documents. Use `./start_container.sh worker up`, provision dedicated worker authentication and browser state, then run the container self-tests described in `CODEX_WORKERS.md`.
 
 ## Working agreement
 
@@ -67,7 +67,7 @@ This location applies to future posts unless the user specifies another destinat
 ## Local container deployment
 
 `Dockerfile`, `compose.yaml` and `deployment/local/` provide an isolated web and
-PostgreSQL stack. Use `./start_job.sh services up`; the container web/database
+PostgreSQL stack. Use `./start_container.sh services up`; the container web/database
 ports default to 8768/55432. Source migrations run through `storage/migrate.py`.
 The container database is separate from the current host database. Browser,
 Codex workers, document rendering and schedules remain on the host. See
@@ -85,4 +85,4 @@ container itself has not been implemented or authenticated.
 
 ## Container worker
 
-The default launcher now executes the Compose worker. Runtime state lives in ignored `local/container_codex/`, `local/container_browser/` and `local/worker_runs/`. Word generation uses structured plans and application-controlled rendering/visual QA. No host agent runtime or chat history is required. External schedules remain unchanged. The optional `start_job.sh host` mode is for debugging.
+`./start_container.sh` executes the Compose worker. Runtime state lives in ignored `local/container_codex/`, `local/container_browser/` and `local/worker_runs/`. Word generation uses structured plans and application-controlled rendering/visual QA. No host agent runtime or chat history is required. External schedules remain unchanged. `./start_job.sh` runs the pipeline on the host.

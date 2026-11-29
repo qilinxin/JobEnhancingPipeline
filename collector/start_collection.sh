@@ -92,7 +92,7 @@ if ! postgres_ready; then
     localhost|127.0.0.1|::1) ;;
     *) fail "PostgreSQL at $pg_host:$pg_port is unavailable. Start it on its host and try again." ;;
   esac
-  [[ "$pg_port" == "5432" ]] || fail "Configured PostgreSQL at $pg_host:$pg_port is unavailable. Start the container database with ./start_job.sh services up. Repository connections use local/database.json when present."
+  [[ "$pg_port" == "5432" ]] || fail "Configured PostgreSQL at $pg_host:$pg_port is unavailable. Start the container database with ./start_container.sh services up. Repository connections use local/database.json when present."
   command -v brew >/dev/null || fail "Homebrew is required to start the local PostgreSQL service."
   brew services start postgresql@17
   wait_for "PostgreSQL at $pg_host:$pg_port" postgres_ready

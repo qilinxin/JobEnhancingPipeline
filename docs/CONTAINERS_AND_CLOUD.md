@@ -13,10 +13,10 @@ local Compose uses the invoking user's UID/GID without making those files public
 Run the local launcher as a regular user, not root.
 
 ```sh
-./start_job.sh services up
-./start_job.sh services status
-./start_job.sh services logs web
-./start_job.sh services down
+./start_container.sh services up
+./start_container.sh services status
+./start_container.sh services logs web
+./start_container.sh services down
 ```
 
 Open http://127.0.0.1:8768. The database is reachable only on the host loopback at
@@ -42,7 +42,7 @@ IDs correspond to files in `local/generated_documents/`.
 - Document generation: structured content planning, template editing, LibreOffice/Poppler rendering and model page-image checks run in the worker. See `CODEX_WORKERS.md` for full startup and verification commands.
 - Applicant data: still in ignored `local/resume/`; it has not moved to the
   database. Generated documents are mounted read-only into the web container.
-- Scheduling: `./start_job.sh worker up` starts the Compose scheduler for the two daily Sydney time slots.
+- Scheduling: `./start_container.sh worker up` starts the Compose scheduler for the two daily Sydney time slots.
 
 ## Credentials and image contents
 
@@ -86,14 +86,14 @@ add a new file and register it in `storage/migrate.py` instead.
 
 ```sh
 # Back up the separate container database to ignored local/backups/.
-./start_job.sh services backup
+./start_container.sh services backup
 
 # Export the existing host database without changing it.
 pg_dump -h localhost -p 5432 -U resume_user -d resume_db \
   -Fc --no-owner --no-privileges -f local/backups/host-resume-db.dump
 
 # Replace only the container database after taking an automatic safety backup.
-./start_job.sh services restore local/backups/host-resume-db.dump --replace --adopt-current-schema
+./start_container.sh services restore local/backups/host-resume-db.dump --replace --adopt-current-schema
 ```
 
 Use only trusted PostgreSQL archives. The host-archive command above is for the

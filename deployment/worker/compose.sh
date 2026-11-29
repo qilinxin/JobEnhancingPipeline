@@ -24,9 +24,9 @@ case "${1:-help}" in
     compose run --rm -T --no-deps worker "$@"
     ;;
   help|--help|-h)
-    printf '%s\n' 'Usage: ./start_job.sh worker {setup [--from-host]|build|up|down|status|save-searches|login|check|selftest [--model] [--documents]|run [pipeline arguments]|resume --run-id ID --date YYYY-MM-DD}' \
+    printf '%s\n' 'Usage: ./start_container.sh worker {setup [--from-host]|build|up|down|status|save-searches|login|check|selftest [--model] [--documents]|run [pipeline arguments]|resume --run-id ID --date YYYY-MM-DD}' \
       'Browser login UI: http://localhost:7900/vnc.html' \
       'Run without --limit-per-source for a complete collection. Scheduler runs daily at 08:30 and 15:30 Australia/Sydney.'
     ;;
-  *) printf '%s\n' 'Unknown worker action. Use ./start_job.sh worker help.' >&2; exit 1 ;;
+  *) printf '%s\n' 'Unknown worker action. Use ./start_container.sh worker help.' >&2; exit 1 ;;
 esac
