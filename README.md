@@ -14,6 +14,10 @@ Collect LinkedIn, SEEK and Indeed job descriptions, filter and score them agains
 - [docs/](docs/) contains the [collection runbook](docs/RUN_LINKEDIN_COLLECTION.md).
 - `local/resume/` holds the private applicant profile, Markdown master and Word templates. `local/generated_documents/<capture-id>/` holds generated files. Git ignores both directories.
 
+Use `./start_all.sh` to prepare the host in one step. It creates the virtual environment when it is missing,
+starts PostgreSQL, debugging Chrome and the Job Library, then opens the Job Library. A component that is
+already running is left as it is. `./start_all.sh status` reports each component and `./start_all.sh stop`
+stops the Job Library.
 Use `./start_job.sh` for the complete collection → company review → scoring → document workflow.
 Use `./collector/start_collection.sh` for interactive collection or browser setup only.
 The Python entry points `run.py`, `linkedin_storage.py` and `jobs_web.py` remain available
@@ -37,6 +41,8 @@ Run `./start_job.sh worker up` for the containerized database, web and browser s
 See [the worker runbook](docs/CODEX_WORKERS.md) for setup, authentication, self-tests, source limitations and resuming batches. See [containers and cloud deployment](docs/CONTAINERS_AND_CLOUD.md) for backup/restore and AWS work. The Compose scheduler runs at 08:30 and 15:30 Australia/Sydney. `./start_job.sh host ...` retains the optional host debugging flow.
 
 ## Optional host development setup
+
+`./start_all.sh` performs the virtual environment, PostgreSQL, Chrome and Job Library steps below. The manual steps remain for reference and for a new database.
 
 The project uses PostgreSQL 17 with these connection defaults: `PGHOST=localhost`, `PGPORT=5432`, `PGDATABASE=resume_db`, and `PGUSER=resume_user`. Set `PGPASSWORD` in the terminal environment if your PostgreSQL server requires a password.
 
