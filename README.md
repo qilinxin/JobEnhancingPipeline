@@ -4,7 +4,7 @@ A personal job-search pipeline. It reads job postings, scores each one against a
 
 ## What it does
 
-1. **Collect.** Reads postings from the LinkedIn, SEEK and Indeed search tabs open in your own browser. A title filter drops unwanted roles before a posting is opened.
+1. **Gather.** Brings the postings from your open job-board search pages into one database. A title filter drops unwanted roles before a posting is opened.
 2. **Review the company.** Uses public sources to tell work on a company's own products from external client delivery.
 3. **Score the match.** A model extracts each requirement from the job description and quotes the supporting line in the resume. Code checks both quotes and calculates the score from a fixed rubric.
 4. **Prepare documents.** For postings above the score threshold, builds a resume and cover letter from confirmed bullets, renders the pages and checks them.
@@ -20,7 +20,7 @@ A personal job-search pipeline. It reads job postings, scores each one against a
 
 ## Built with
 
-Python 3.13, PostgreSQL 17, Playwright over the Chrome DevTools Protocol, the Codex CLI for model calls, python-docx and LibreOffice for documents, Docker Compose, and AWS CloudFormation templates for a Fargate deployment. The Job Library runs on the Python standard library HTTP server.
+Python 3.13, PostgreSQL 17, Playwright, the Codex CLI for model calls, python-docx and LibreOffice for documents, Docker Compose, and AWS CloudFormation templates for a Fargate deployment. The Job Library runs on the Python standard library HTTP server.
 
 ## Prompts for building your own
 
@@ -33,7 +33,7 @@ Python 3.13, PostgreSQL 17, Playwright over the Chrome DevTools Protocol, the Co
 ./start_job.sh
 ```
 
-`start_all.sh` prepares the virtual environment, PostgreSQL, debugging Chrome and the Job Library. `start_job.sh` runs the pipeline. Before the first run:
+`start_all.sh` prepares the virtual environment, PostgreSQL, the browser and the Job Library. `start_job.sh` runs the pipeline. Before the first run:
 
 - Apply the database schema. See [optional host development setup](#optional-host-development-setup).
 - Add your private inputs to `local/resume/`: `resume_master.md`, `applicant_profile.md`, `resume_template.docx` and `cover_letter_style.docx`. Git ignores this directory.
@@ -43,7 +43,7 @@ Python 3.13, PostgreSQL 17, Playwright over the Chrome DevTools Protocol, the Co
 
 - [workflow/](workflow/) runs the daily steps in order. Start with [start_job.sh](start_job.sh).
 - [core/](core/) holds the shared settings, prompt loading and Codex CLI wrapper. It imports no other project package.
-- [collector/](collector/) contains separate [LinkedIn](collector/linkedin.py), [SEEK](collector/seek.py) and [Indeed](collector/indeed.py) adapters. SEEK and Indeed share the browser reading and storage loop.
+- [collector/](collector/) contains one adapter for each job board and the shared reading and storage loop.
 - [storage/](storage/) writes captures, classifies repeats and maintains PostgreSQL. The [SQL files](storage/sql/) include the schema, migrations and verification query.
 - [scoring/](scoring/) runs company review and resume matching.
 - [documents/](documents/) selects eligible postings and prepares resumes and cover letters.
@@ -138,24 +138,9 @@ Use **Applied** in the **Status** column to hide that posting from the default l
 
 Use `--score-with-codex` to send the resume text and job descriptions to Codex for matching after company review succeeds. To score a finished run separately, use `venv/bin/python -m scoring.match_review --run-id 2`, replacing `2` with the actual run ID. The collector assigns a score of 0 to jobs requiring security clearance. Place application documents under the same capture ID, for example `local/generated_documents/1/resume.pdf` and `local/generated_documents/1/cover-letter.docx`. Both PDF and DOCX are supported. The PDF is preferred when both versions exist.
 
-## Collect LinkedIn Jobs search results
+## Collection
 
-Sign in to LinkedIn in the dedicated Chrome debugging instance and open the Jobs search results. Confirm that the Chrome DevTools endpoint is available at `127.0.0.1:9222`.
-
-```sh
-venv/bin/python run.py --list-tabs
-venv/bin/python run.py --tab 1 --title "Lead Software Engineer" --limit 1
-```
-
-Replace `1` with the actual tab number. Without `--title` and `--limit`, the script collects up to five jobs from the current page. After the first attempted job, it waits 3 to 10 seconds before each subsequent attempt. Page selectors are defined at the top of [the LinkedIn collector](collector/linkedin.py).
-
-To collect every results page, select the first page in Chrome and run:
-
-```sh
-venv/bin/python run.py --tab 1 --all-pages
-```
-
-The collector stores captures directly in PostgreSQL. PostgreSQL retains separate captures for new runs. Pass the run ID printed in the terminal with `--run-id` to retry the same run. When used with `--all-pages`, the retry skips jobs already stored for that run.
+See the [collection runbook](docs/RUN_LINKEDIN_COLLECTION.md) for browser setup, single-tab runs, full runs and retries.
 
 ## Import existing JSONL records
 

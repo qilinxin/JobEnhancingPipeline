@@ -1,6 +1,6 @@
 # Module prompts for a job-search pipeline
 
-These prompts come from a working pipeline that collects job postings, screens them, scores each one against a verified resume and prepares application documents for review.
+These prompts come from a working pipeline that screens job postings, scores each one against a verified resume and prepares application documents for review.
 
 Each module has up to two prompts:
 
@@ -23,45 +23,7 @@ Only facts the applicant has confirmed may support a claim. Missing evidence mea
 Never submit an application, send a message or change the status of a job. Report a failure or a missing input instead of inventing context.
 ```
 
-## 1. Collection
-
-### Build prompt
-
-```text
-Build a collector that saves job postings from job-board search pages into PostgreSQL.
-
-I keep one search tab open per job board in my own Chrome, started with a remote debugging port. Attach to that browser over the Chrome DevTools Protocol with Playwright. Do not launch a new browser or store any login, because my signed-in session is a runtime input and must stay outside the repository.
-
-Give each job board its own adapter for card selectors, detail selectors, the canonical job URL and pagination. Share the capture loop between adapters.
-
-For each run:
-- Create a run record with the search URL, start time, status and error list.
-- Read the title on each search card first. Skip titles that match the exclusion rules in the database before opening the posting, so excluded roles cost no page loads.
-- Open each remaining posting, confirm the page shows the job that the card pointed to, and save the title, company, location, posted label, full description, canonical URL and capture time.
-- Wait a random few seconds between postings.
-- Finish as succeeded, partial or failed, and keep every error message.
-- Accept a run ID so a retry skips postings that run already saved.
-
-A sign-in wall, a CAPTCHA or an HTTP 401, 403, 429 or 503 response means the site wants a person. Stop that source, record the reason and continue with the other sources. Never work around an access control.
-
-Done means: a command lists the search tabs, a second command collects one tab with a limit, and a rerun with the same run ID saves no duplicates.
-```
-
-### Runtime prompt
-
-Collection calls no model. These are its operating rules.
-
-```text
-Collect each job board separately, using the sources named for this run and the search filters already set in the browser. Keep the user's keywords, location, date and work-mode filters unchanged.
-
-Apply the stored title exclusions before opening details, researching employers or scoring.
-
-A sign-in page, CAPTCHA or access-denied response is a blocker to report. It is not permission to bypass an access control. Finish the sources that work and report the run as partial.
-
-Do not start a second run while one is active. Retry only stages that failed or did not finish, and do not revive a run the user cancelled.
-```
-
-## 2. Screening and deduplication
+## 1. Screening and deduplication
 
 ### Build prompt
 
@@ -70,24 +32,24 @@ Add screening to a job pipeline that stores postings in PostgreSQL. The goal is 
 
 Build these checks:
 
-1. Title exclusions. Keep keywords in a table with a case-insensitive, whole-word regular expression for each. The collector uses them before opening a posting, and every later query uses the same table, so a keyword added today also hides older captures.
+1. Title exclusions. Keep keywords in a table with a case-insensitive, whole-word regular expression for each. Apply them before a posting is opened, and use the same table in every later query, so a keyword added today also hides older captures.
 2. Company filter. Keep a company blacklist with an optional reason. A blocked company's captures are hidden and their score is treated as zero. Removing the company restores the earlier score.
 3. Mandatory eligibility. Detect explicit requirements for security clearance, citizenship or permanent residency in the description. A mandatory requirement forces the score to zero, and a database trigger enforces this so no later step can override it. A stated preference, or a general mention of work rights, is not a mandatory requirement.
 4. Repeats on one board. Classify each capture as new, a repost or a duplicate, using the board's job ID and the posting text.
 5. Repeats across boards. Build a display identity from the normalised title, company, city and description. Show one capture per identity. Keep different cities, levels and roles separate, and prefer missing a duplicate over merging two real jobs.
-6. Status. Applied and excluded flags belong to the job, not the capture, so a role I have dealt with does not return when it is collected again.
+6. Status. Applied and excluded flags belong to the job, not the capture, so a role I have dealt with does not return when it appears again.
 
 Done means: unit tests cover each check, including a posting whose description differs only by a masked phone number or email address.
 ```
 
-## 3. Company review
+## 2. Company review
 
 ### Build prompt
 
 ```text
 Add a company review stage to a job pipeline. For each new capture, decide whether the role works on the employer's own products or delivers work for the employer's clients, because I weigh those roles differently.
 
-After a collection run finishes, select its captures that have no review and are not excluded, duplicated or blacklisted. Send them to a model in batches with live web search enabled, and require a JSON reply that matches a schema: id, model ("In-house", "Client delivery" or null), short notes and source URLs.
+After a run finishes, select its captures that have no review and are not excluded, duplicated or blacklisted. Send them to a model in batches with live web search enabled, and require a JSON reply that matches a schema: id, model ("In-house", "Client delivery" or null), short notes and source URLs.
 
 Save a review only when:
 - the notes are not empty;
@@ -125,7 +87,7 @@ Job listings:
 {jobs_json}
 ```
 
-## 4. Match scoring
+## 3. Match scoring
 
 ### Build prompt
 
@@ -187,7 +149,7 @@ Jobs:
 {jobs_json}
 ```
 
-## 5. Application documents
+## 4. Application documents
 
 ### Build prompt
 
@@ -245,7 +207,7 @@ Compare the generated bullets, skills and letter claims against the supplied mas
 Return passed and a list of issues. Set passed to true only when every page and every claim passes.
 ```
 
-## 6. Job Library web app
+## 5. Job Library web app
 
 ### Build prompt
 
@@ -271,7 +233,7 @@ Visitor statistics: record arrivals, guest sessions, guest page views and sample
 Done means: unit tests cover guest masking, permission checks, origin validation and the statistics helpers.
 ```
 
-## 7. Orchestration and deployment
+## 6. Orchestration and deployment
 
 ### Build prompt
 
@@ -279,16 +241,16 @@ Done means: unit tests cover guest masking, permission checks, origin validation
 Tie the stages of a job pipeline together and make it deployable.
 
 Orchestration:
-- One command runs collection, company review, scoring and document preparation in order, for the sources named on the command line.
+- One command runs every stage in order: screening, company review, scoring and document preparation.
 - Take a PostgreSQL advisory lock so two runs cannot overlap.
 - Let a run resume from its saved run IDs without repeating completed model calls. Refuse to resume a run the user cancelled.
 - Add a scheduler for fixed local times that records each slot it has started.
 - Keep numeric settings such as thresholds and penalties in one versioned config file, and keep model instructions in versioned prompt files, so behaviour does not depend on chat history.
 - Keep imports pointing one way, from orchestration down to a core package, and add a test that fails on an upward import.
 
-Local setup: one script prepares the virtual environment, PostgreSQL, the debugging browser and the web app. It leaves a running component alone and reports what it started.
+Local setup: one script prepares the virtual environment, PostgreSQL and the web app. It leaves a running component alone and reports what it started.
 
-Containers: Docker Compose services for the database, a one-shot migration, the web app, a browser and a worker. Read secrets from files. Run as a non-root user with a read-only root file system. Keep private applicant files and credentials out of images and out of Git.
+Containers: Docker Compose services for the database, a one-shot migration, the web app and a worker. Read secrets from files. Run as a non-root user with a read-only root file system. Keep private applicant files and credentials out of images and out of Git.
 
 Migrations: a ledger table records each SQL file with a checksum. An applied file that changes is an error, so every schema change is a new file. The web app connects with a limited login that cannot change the schema.
 
