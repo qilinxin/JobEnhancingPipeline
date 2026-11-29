@@ -1,6 +1,39 @@
 # JobEnhancingPipeline
 
-Collect LinkedIn, SEEK and Indeed job descriptions, filter and score them against verified experience, and prepare tailored resumes and cover letters in a containerized pipeline. Browse results in the local Job Library.
+A personal job-search pipeline. It reads job postings, scores each one against a verified resume with quoted evidence, and drafts a tailored resume and cover letter for the roles worth applying to. A person still reviews and submits every application.
+
+## What it does
+
+1. **Collect.** Reads postings from the LinkedIn, SEEK and Indeed search tabs open in your own browser. A title filter drops unwanted roles before a posting is opened.
+2. **Review the company.** Uses public sources to tell work on a company's own products from external client delivery.
+3. **Score the match.** A model extracts each requirement from the job description and quotes the supporting line in the resume. Code checks both quotes and calculates the score from a fixed rubric.
+4. **Prepare documents.** For postings above the score threshold, builds a resume and cover letter from confirmed bullets, renders the pages and checks them.
+5. **Browse.** The Job Library web app lists postings by date and score, with the requirement ledger, company review and document downloads.
+
+## Design choices
+
+- **Every point traces to text.** The model never returns a total score. A result is rejected when a quote is missing from the job description or the resume master. See [auditable match requirements](#auditable-match-requirements).
+- **No invented experience.** Documents select and lightly tailor bullets from a confirmed resume master.
+- **Eligibility comes first.** A posting that requires security clearance, or citizenship or permanent residency the applicant cannot establish, scores zero.
+- **A person submits.** The pipeline ends at document generation. It does not fill in or submit application forms.
+- **Access controls are respected.** A sign-in wall, CAPTCHA or HTTP 403 stops that source and is reported. You are responsible for following each job board's terms of use.
+
+## Built with
+
+Python 3.13, PostgreSQL 17, Playwright over the Chrome DevTools Protocol, the Codex CLI for model calls, python-docx and LibreOffice for documents, Docker Compose, and AWS CloudFormation templates for a Fargate deployment. The Job Library runs on the Python standard library HTTP server.
+
+## Quick start
+
+```sh
+./start_all.sh
+./start_job.sh
+```
+
+`start_all.sh` prepares the virtual environment, PostgreSQL, debugging Chrome and the Job Library. `start_job.sh` runs the pipeline. Before the first run:
+
+- Apply the database schema. See [optional host development setup](#optional-host-development-setup).
+- Add your private inputs to `local/resume/`: `resume_master.md`, `applicant_profile.md`, `resume_template.docx` and `cover_letter_style.docx`. Git ignores this directory.
+- Sign in to the Codex CLI.
 
 ## Project layout
 

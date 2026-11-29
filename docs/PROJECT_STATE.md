@@ -60,8 +60,7 @@ database, rather than expanding them into long UI cards.
 ## Personal post drafts
 
 Save LinkedIn and other personal post drafts outside this repository in the
-existing desktop `summer` directory (`~/Desktop/summer`; on this machine,
-`/Users/qilinxin0421/Desktop/summer`). Do not commit or push draft content.
+existing desktop `summer` directory (`~/Desktop/summer`). Do not commit or push draft content.
 This location applies to future posts unless the user specifies another destination.
 
 ## Local container deployment
