@@ -30,19 +30,20 @@ def safe(value):
 
 
 def render_shell(title, body, *, active='jobs', history='', script=False, guest=False):
+    if active in {'companies', 'titles'}:
+        active = 'filters'
     items = []
     for key, url, label, symbol in (
         ('jobs', '/', 'Captured jobs', 'briefcase'),
-        ('companies', '/blacklist', 'Company filters', 'sliders'),
-        ('titles', '/title-blacklist', 'Title filters', 'sliders'),
+        ('filters', '/blacklist', 'Filters', 'sliders'),
         ('visitors', '/visitors', 'Visitors', 'list'),
     ):
         if guest and key == 'visitors':
             continue
         classes = 'navitem active' if key == active else 'navitem'
         content = f'{icon(symbol)}<span>{label}</span>'
-        if guest and key == 'companies':
-            items.append(f'<span class="{classes}" aria-disabled="true">{content}</span>')
+        if guest and key == 'filters':
+            items.append(f'<a class="{classes}" href="/title-blacklist">{content}</a>')
         else:
             current = ' aria-current="page"' if key == active else ''
             items.append(f'<a class="{classes}" href="{url}"{current}>{content}</a>')

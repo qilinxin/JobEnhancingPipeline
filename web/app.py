@@ -138,7 +138,22 @@ def application_filename(row, kind, suffix, *, include_role=False):
 
 def layout(title, body, *, history=""):
     active = {"Company filters": "companies", "Title filters": "titles", "Visitors": "visitors"}.get(title, "jobs")
+    if active in {"companies", "titles"}:
+        body = filter_tabs(active) + body
+        title = "Filters"
     return render_shell(title, f'<div class="workspace-page">{body}</div>', active=active, history=history)
+
+
+def filter_tabs(active):
+    return '<nav class="filter-tabs" aria-label="Filter type">' + ''.join(
+        f'<a href="{url}" class="filter-tab{" active" if key == active else ""}"'
+        + (' aria-current="page"' if key == active else '')
+        + f'>{label}</a>'
+        for key, url, label in (
+            ("companies", "/blacklist", "Company"),
+            ("titles", "/title-blacklist", "Title"),
+        )
+    ) + '</nav>'
 
 
 def company_blacklist(conn):
@@ -172,7 +187,7 @@ def title_blacklist(conn, *, guest=False):
     if guest:
         items = "".join(f"<li><strong>{html(keyword)}</strong></li>" for keyword, in rows)
         rules = f'<ul class="blacklist-companies">{items}</ul>' if items else '<p>No title filters have been added.</p>'
-        return render_shell("Title filters", f"""
+        return render_shell("Filters", filter_tabs("titles") + f"""
 <h1>Title filters</h1>
 <p>Matching job titles are skipped during collection and hidden from the Job Library.</p>
 {rules}
