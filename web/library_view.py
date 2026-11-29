@@ -48,7 +48,7 @@ def render_shell(title, body, *, active='jobs', history='', script=False, guest=
             current = ' aria-current="page"' if key == active else ''
             items.append(f'<a class="{classes}" href="{url}"{current}>{content}</a>')
     navigation = ''.join(items)
-    if guest or active == 'jobs':
+    if guest:
         history = '<a class="day" href="/sample"><span>Sample match</span></a>' + history
     history = f'<div class="eyebrow">Capture history</div><nav class="dates" aria-label="Capture dates">{history}</nav>' if history else ''
     scripts = '<script src="/library.js" defer></script>' if script else ''
