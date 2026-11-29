@@ -15,7 +15,7 @@ from psycopg import Error
 from psycopg.rows import dict_row
 
 from documents.files import DOCUMENT_TYPES, document_file
-from web import auth
+from web import auth, visits
 from web.sample_jobs import SAMPLES, sample_job, sample_rows
 from web.library_view import render_shell, render_library, CSS as LIBRARY_CSS, SCRIPT as LIBRARY_SCRIPT
 from collector.job_boards import source_for_url
@@ -137,7 +137,7 @@ def application_filename(row, kind, suffix, *, include_role=False):
 
 
 def layout(title, body, *, history=""):
-    active = {"Company filters": "companies", "Title filters": "titles"}.get(title, "jobs")
+    active = {"Company filters": "companies", "Title filters": "titles", "Visitors": "visitors"}.get(title, "jobs")
     return render_shell(title, f'<div class="workspace-page">{body}</div>', active=active, history=history)
 
 
@@ -429,6 +429,16 @@ class JobsHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    def record_visit(self, event, path):
+        """Record guest activity. A statistics failure must never interrupt the page."""
+        try:
+            origins = getattr(self.server, "public_origins", ())
+            with connect() as conn:
+                visits.record(conn, event, path, self.headers, self.client_address[0],
+                              datetime.now(SYDNEY).date(), {urlsplit(origin).hostname for origin in origins})
+        except Error as exc:
+            self.log_error("Visitor record: %s", exc)
+
     def sample_path(self, kind):
         path = PUBLIC_SAMPLES / f"{kind}.docx"
         return path if kind in DOCUMENTS and path.is_file() and not path.is_symlink() else None
@@ -452,6 +462,7 @@ class JobsHandler(BaseHTTPRequestHandler):
                 self.respond(HTTPStatus.OK, '{"status":"ok"}', "application/json; charset=utf-8")
                 return
             if target.path == "/login":
+                self.record_visit("landing", "/login")
                 self.respond(HTTPStatus.OK, auth.login_page())
                 return
             with connect() as conn:
@@ -459,15 +470,17 @@ class JobsHandler(BaseHTTPRequestHandler):
             if not permissions:
                 self.redirect("/login")
                 return
+            guest = "jobs:private" not in permissions
             if target.path in {"/samples/resume", "/samples/cover-letter"} and "portfolio:read" in permissions:
                 kind = target.path.rsplit("/", 1)[1]
                 path = self.sample_path(kind)
                 if path:
+                    if guest:
+                        self.record_visit("download", target.path)
                     self.respond(HTTPStatus.OK, path.read_bytes(), DOCUMENT_TYPES[".docx"], f"sample-{kind}.docx")
                 else:
                     self.respond(HTTPStatus.NOT_FOUND, auth.frame("Sample unavailable", "<h1>Sample unavailable</h1>"))
                 return
-            guest = "jobs:private" not in permissions
             if "portfolio:read" in permissions and (
                 target.path == "/sample" or target.path.startswith("/sample/")
             ):
@@ -490,6 +503,8 @@ class JobsHandler(BaseHTTPRequestHandler):
                     with connect() as conn:
                         body = sample_match_page(sample_job(slug), guest=guest,
                                                  history=detail_capture_history(conn), samples=samples)
+                if guest:
+                    self.record_visit("page", target.path)
                 self.respond(HTTPStatus.OK, body.replace(
                     "<!-- session-controls -->", f'<div class="session-controls">{auth.LOGOUT}</div>'
                 ))
@@ -523,6 +538,9 @@ class JobsHandler(BaseHTTPRequestHandler):
             elif target.path == "/title-blacklist":
                 with connect() as conn:
                     body = title_blacklist(conn, guest=guest)
+            elif target.path == "/visitors":
+                with connect() as conn:
+                    body = layout("Visitors", visits.page(conn, SYDNEY.key), history=detail_capture_history(conn))
             elif capture:
                 capture_id = int(capture[1])
                 kind = capture[2]
@@ -577,6 +595,8 @@ class JobsHandler(BaseHTTPRequestHandler):
             title = "Document not found" if capture and capture[2] else "Capture not found"
             self.respond(HTTPStatus.NOT_FOUND, layout(title, f"<h1>{title}</h1>"))
         else:
+            if guest:
+                self.record_visit("page", target.path)
             controls = f'<div class="session-controls">{auth.LOGOUT}</div>'
             self.respond(HTTPStatus.OK, body.replace("<!-- session-controls -->", controls))
 
@@ -625,6 +645,8 @@ class JobsHandler(BaseHTTPRequestHandler):
                         return
                     token, status = auth.login(conn, username, password, self.token())
                     if token:
+                        if username == "guest":
+                            self.record_visit("guest_session", "/guest")
                         self.redirect("/", token)
                     else:
                         message = "Too many attempts. Try again in one minute." if status == 429 else "Invalid username or password."

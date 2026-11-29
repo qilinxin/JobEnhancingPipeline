@@ -35,7 +35,10 @@ def render_shell(title, body, *, active='jobs', history='', script=False, guest=
         ('jobs', '/', 'Captured jobs', 'briefcase'),
         ('companies', '/blacklist', 'Company filters', 'sliders'),
         ('titles', '/title-blacklist', 'Title filters', 'sliders'),
+        ('visitors', '/visitors', 'Visitors', 'list'),
     ):
+        if guest and key == 'visitors':
+            continue
         classes = 'navitem active' if key == active else 'navitem'
         content = f'{icon(symbol)}<span>{label}</span>'
         if guest and key == 'companies':
