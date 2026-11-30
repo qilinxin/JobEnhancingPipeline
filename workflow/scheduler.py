@@ -39,7 +39,7 @@ def main():
             result = subprocess.run([
                 *command,
                 "--source", "linkedin", "--source", "seek", "--source", "indeed",
-            ], check=False)
+            ], check=False, env={**os.environ, "JOB_RUN_TRIGGER": "scheduled", "JOB_RUN_SLOT": now.strftime("%H:%M")})
             print(f"Scheduled run finished with exit code {result.returncode}", flush=True)
         sleep(5)
 

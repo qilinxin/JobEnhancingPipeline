@@ -152,6 +152,7 @@ To create a new run for historical data, replace `--run-id` with `--search-url '
 
 - `public.linkedin_searches` stores saved searches.
 - `public.linkedin_collection_runs` stores each run and the search URL used.
+- `public.pipeline_runs` stores one row for each pipeline run, scheduled or started by hand: its status, the outcome of each stage and source, and how many jobs were captured, scored and matched.
 - `public.linkedin_jobs` stores job identities and canonical URLs.
 - `public.linkedin_job_captures` stores the details for each run. The job identity and capture are written in one transaction. `captured_at` records when the full description was read, and imports retain the original timestamp.
 

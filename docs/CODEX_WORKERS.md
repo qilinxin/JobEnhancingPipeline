@@ -54,6 +54,22 @@ Official references: [CLI non-interactive execution](https://learn.chatgpt.com/d
 
 Platform state can change independently: after browser restart LinkedIn required sign-in, SEEK's “new to you” filter reported no new results, and Indeed showed an access challenge. These are recorded as source blockers or successful zero results, not hidden with retries or changed filters. The default launcher is containerized even when a source is unavailable.
 
+## Run records
+
+Every pipeline run writes one row to `public.pipeline_runs`, so the two scheduled slots give two rows a day. A run started with `./start_job.sh` is recorded too, with `trigger = 'manual'`; scheduled rows carry their slot, such as `08:30`.
+
+- `status` is `succeeded`, `partial` when a stage reported a problem but the run completed, or `failed` when the run stopped. A row left `running` by an interrupted run is closed as `failed` when the next run starts.
+- `stages` holds `ok`, `problem`, `skipped` or `not_run` for collection, company review, scoring and documents.
+- `source_results` holds each source's collection run, its status, the number of captures saved and the first line of any error. A source that never reached a collection run keeps its reason there.
+- `jobs_captured`, `new_jobs`, `jobs_scored` and `matches` count the captures saved by this run; `matches` uses the run's minimum document score. `document_sets` counts the captures that gained a complete resume and cover letter.
+
+A slot that passes while the computer is asleep is skipped and leaves no row. Recording never stops a run: when the table is missing the pipeline prints `Run record skipped` and continues.
+
+```sql
+SELECT started_at, trigger, slot, status, jobs_captured, new_jobs, matches, document_sets
+FROM public.pipeline_runs ORDER BY started_at DESC LIMIT 10;
+```
+
 ## Host document runtime
 
 The host scheduler and `./start_job.sh` use the project virtual environment. Structured document generation is the default on both host and worker. The application builds documents using the running Python interpreter and resolves the renderer before requesting any document plans.

@@ -11,11 +11,13 @@ import sys
 from playwright.sync_api import Error as BrowserError, sync_playwright
 from psycopg import Error as DatabaseError
 
+from documents.files import complete_sets
 from documents.generate import prepare_documents
 from collector import linkedin
 from collector.job_boards import SELECTORS, source_for_url, check_board_access
 from scoring.delivery_review import review_run
 from scoring.match_review import score_run
+from storage import pipeline_runs
 from storage.postgres import connect, search_url_without_selection, collection_run
 from storage.visibility import SYDNEY
 from core.settings import SETTINGS
@@ -38,8 +40,9 @@ def search_tabs(browser):
     return tabs
 
 
-def collect_sources(cdp, sources, run_ids, limit_per_source=None):
+def collect_sources(cdp, sources, run_ids, limit_per_source=None, outcomes=None):
     failed = False
+    outcomes = {} if outcomes is None else outcomes
     print("Collecting job postings.")
     try:
         with sync_playwright() as playwright:
@@ -54,12 +57,15 @@ def collect_sources(cdp, sources, run_ids, limit_per_source=None):
                         for context in browser.contexts for page in context.pages
                     )
                     if login_wall:
-                        print("linkedin collection stopped: LinkedIn currently requires sign-in or verification. Use the dedicated browser UI; no access restriction was bypassed.", file=sys.stderr)
+                        reason = "LinkedIn currently requires sign-in or verification. Use the dedicated browser UI; no access restriction was bypassed."
                     else:
-                        print(f"{source} collection stopped: Expected one search tab, found {len(tabs[source])}.", file=sys.stderr)
+                        reason = f"Expected one search tab, found {len(tabs[source])}."
+                    print(f"{source} collection stopped: {reason}", file=sys.stderr)
+                    outcomes[source] = {"status": "failed", "error": reason}
                     failed = True
                     continue
                 page = tabs[source][0]
+                known_runs = len(run_ids)
                 try:
                     page.bring_to_front()
                     page.goto(search_url_without_selection(page.url), wait_until="domcontentloaded", timeout=15000)
@@ -76,6 +82,7 @@ def collect_sources(cdp, sources, run_ids, limit_per_source=None):
                         with connect() as saved:
                             with collection_run(saved, search_url=page.url, search_name={"linkedin":"LinkedIn Jobs", "seek":"SEEK Jobs", "indeed":"Indeed Jobs"}[source]) as run:
                                 run_ids.append(run.id)
+                        outcomes[source] = {"run_id": run_ids[-1]}
                         print(f"Saved 0 jobs from {source}: the current search has no new results.", flush=True)
                         continue
                     args = argparse.Namespace(
@@ -85,11 +92,37 @@ def collect_sources(cdp, sources, run_ids, limit_per_source=None):
                     result = linkedin.collect(page, args, BrowserError, run_ids=run_ids)
                     failed |= bool(result)
                 except (BrowserError, DatabaseError, OSError, ValueError, linkedin.StopCollection) as error:
-                    print(f"{source} collection stopped: {str(error).splitlines()[0]}", file=sys.stderr)
+                    reason = str(error).splitlines()[0]
+                    print(f"{source} collection stopped: {reason}", file=sys.stderr)
+                    outcomes[source] = {"status": "failed", "error": reason}
                     failed = True
+                # A saved collection run holds the detail; it replaces the summary above.
+                if len(run_ids) > known_runs:
+                    outcomes[source] = {"run_id": run_ids[-1]}
+                else:
+                    outcomes.setdefault(source, {"status": "failed", "error": "No collection run was saved."})
     except BrowserError as error:
-        print(f"Could not connect to the dedicated Chrome window: {str(error).splitlines()[0]}", file=sys.stderr)
+        reason = f"Could not connect to the dedicated Chrome window: {str(error).splitlines()[0]}"
+        print(reason, file=sys.stderr)
+        for source in sources:
+            outcomes.setdefault(source, {"status": "failed", "error": reason})
         return True
+    return failed
+
+
+def recorded(action, *args, **kwargs):
+    """Run bookkeeping must never stop the pipeline."""
+    try:
+        return action(*args, **kwargs)
+    except DatabaseError as error:
+        print(f"Run record skipped: {str(error).splitlines()[0]}", file=sys.stderr)
+        return None
+
+
+def run_stage(stages, name, action):
+    stages[name] = "problem"  # Kept when the stage raises.
+    failed = bool(action())
+    stages[name] = "problem" if failed else "ok"
     return failed
 
 
@@ -114,21 +147,36 @@ def main():
             if not locked:
                 print("A Job Library pipeline is already running.", file=sys.stderr)
                 return 1
-            failed = False
-            if not args.documents_only:
-                run_ids = []
-                failed = collect_sources(args.cdp, tuple(dict.fromkeys(args.source or DEFAULT_SOURCES)), run_ids, args.limit_per_source)
-                print("Reviewing companies.")
-                for run_id in run_ids:
-                    failed |= bool(review_run(run_id))
-                print("Scoring resume matches.")
-                for run_id in run_ids:
-                    failed |= bool(score_run(run_id))
-            if not args.skip_documents:
-                print("Preparing application documents.")
-                failed |= prepare_documents(conn, day, args.min_score)
-            print(f"Job Library: {os.environ.get('JOB_LIBRARY_URL', 'http://127.0.0.1:8765').rstrip('/')}/?date={day}")
-            return int(failed)
+            sources = () if args.documents_only else tuple(dict.fromkeys(args.source or DEFAULT_SOURCES))
+            trigger, slot = pipeline_runs.trigger_from_environment()
+            record_id = recorded(pipeline_runs.start, conn, day, sources, args.min_score, trigger=trigger, slot=slot)
+            stages, run_ids, outcomes, error = pipeline_runs.new_stages(), [], {}, None
+            sets_before = complete_sets()
+            try:
+                failed = False
+                if args.documents_only:
+                    stages.update(collection="skipped", company_review="skipped", scoring="skipped")
+                else:
+                    failed = run_stage(stages, "collection", lambda: collect_sources(
+                        args.cdp, sources, run_ids, args.limit_per_source, outcomes))
+                    print("Reviewing companies.")
+                    failed |= run_stage(stages, "company_review", lambda: any([bool(review_run(run_id)) for run_id in run_ids]))
+                    print("Scoring resume matches.")
+                    failed |= run_stage(stages, "scoring", lambda: any([bool(score_run(run_id)) for run_id in run_ids]))
+                if args.skip_documents:
+                    stages["documents"] = "skipped"
+                else:
+                    print("Preparing application documents.")
+                    failed |= run_stage(stages, "documents", lambda: prepare_documents(conn, day, args.min_score))
+                print(f"Job Library: {os.environ.get('JOB_LIBRARY_URL', 'http://127.0.0.1:8765').rstrip('/')}/?date={day}")
+                return int(failed)
+            except BaseException as stopped:
+                error = (str(stopped).splitlines() or [type(stopped).__name__])[0]
+                raise
+            finally:
+                if record_id is not None:
+                    recorded(pipeline_runs.finish, conn, record_id, stages=stages, collection_run_ids=run_ids,
+                             outcomes=outcomes, document_sets=len(complete_sets() - sets_before), error=error)
     except (DatabaseError, OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
         print(f"Pipeline stopped: {str(error).splitlines()[0]}", file=sys.stderr)
         return 1

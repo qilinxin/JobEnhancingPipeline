@@ -20,3 +20,11 @@ def document_file(capture_id, kind):
         if resolved == path and resolved.is_file():
             return resolved
     return None
+
+
+def complete_sets(kinds=("resume", "cover-letter")):
+    """Capture IDs whose folder holds every document kind."""
+    if not GENERATED_DOCUMENTS.is_dir():
+        return set()
+    return {int(folder.name) for folder in GENERATED_DOCUMENTS.iterdir()
+            if folder.name.isdigit() and all(document_file(folder.name, kind) for kind in kinds)}
