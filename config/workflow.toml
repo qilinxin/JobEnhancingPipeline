@@ -4,6 +4,17 @@ sources = ["linkedin", "seek"]
 min_document_score = 75
 cdp_url = "http://127.0.0.1:9222"
 
+[model]
+# Command-line assistant for company review, scoring and documents: "codex" or "claude".
+# JOB_MODEL_PROVIDER overrides every choice here for one run.
+provider = "codex"
+# Claude model alias or full name. Empty uses the CLI's default.
+claude_model = ""
+
+# Optional choice per task: company_review, scoring, document_plan, document_check.
+# Example: scoring = "claude"
+[model.tasks]
+
 [scoring]
 client_delivery_penalty = 10
 visible_min_score = 60

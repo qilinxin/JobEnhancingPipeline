@@ -120,6 +120,8 @@ services:
     environment:
       HOME: /tmp/worker-home
       CODEX_HOME: /home/jobapp/.codex
+      # The worker image carries the Codex CLI only.
+      JOB_MODEL_PROVIDER: codex
       JOB_PRIVATE_DIR: /private-inputs
       JOB_CDP_URL: http://browser:9223
       JOB_RUN_DIR: /app/local/worker_runs

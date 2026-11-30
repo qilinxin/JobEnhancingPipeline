@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from psycopg import Error
 from psycopg.rows import dict_row
 
-from core.codex import codex_json
+from core.model import model_json
 from core.context import stage_prompt
 
 from storage.title_blacklist import TITLE_ALLOWED
@@ -51,7 +51,8 @@ def research(captures):
             "location": location, "description": capture["description"],
         })
 
-    return codex_json(INSTRUCTIONS + json.dumps(jobs, ensure_ascii=False), OUTPUT_SCHEMA, web_search=True)["reviews"]
+    return model_json(INSTRUCTIONS + json.dumps(jobs, ensure_ascii=False), OUTPUT_SCHEMA,
+                      task="company_review", web_search=True)["reviews"]
 
 
 def https_source(url):

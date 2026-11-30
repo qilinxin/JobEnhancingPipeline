@@ -15,7 +15,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from .requirements import calculate_requirements, CATEGORY_POINTS
 
-from core.codex import codex_json
+from core.model import model_json
 from core.context import private_input, stage_prompt
 from core.settings import SETTINGS
 
@@ -71,7 +71,7 @@ def score_run(run_id, *, rescore=False, capture_id=None, missing_breakdown=False
                 jobs = [{"id": row["id"], "title": row["title"], "company": posting_fields(row)[0],
                          "description": row["description"]} for row in group]
                 payload = json.dumps({"resume": resume, "jobs": jobs}, ensure_ascii=False)
-                return codex_json(PROMPT + "\n" + payload, SCHEMA)["matches"]
+                return model_json(PROMPT + "\n" + payload, SCHEMA, task="scoring")["matches"]
 
             groups = list(batched(captures, 4))
             with ThreadPoolExecutor(max_workers=3) as pool:

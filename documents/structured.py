@@ -12,7 +12,7 @@ from uuid import uuid4
 from docx import Document
 from docx.shared import Pt
 
-from core.codex import codex_json
+from core.model import model_json
 from core.context import ROOT, private_input, stage_prompt
 from documents import guidance
 from documents.runtime import document_renderer
@@ -215,7 +215,7 @@ def generate_set(job, day, min_score, directory, render=None):
     feedback=''
     # A bounded second attempt can repair evidence, layout or visual QA failures.
     for attempt in range(2):
-        plan=codex_json(request+feedback,PLAN_SCHEMA)
+        plan=model_json(request+feedback,PLAN_SCHEMA,task='document_plan')
         (directory/f'plan-{attempt}.json').write_text(json.dumps(plan,indent=2,ensure_ascii=False))
         if plan['skip_reason']:
             return None,plan['skip_reason']
@@ -225,7 +225,7 @@ def generate_set(job, day, min_score, directory, render=None):
             build_resume(template,plan,paths['resume'])
             build_letter(private_input('cover_letter_style.docx'),template,plan,day,paths['cover-letter'])
             images=render_images(paths, directory/f'qa-{attempt}', render)
-            review=codex_json('Inspect every attached resume and cover-letter page. Report clipping, overlap, unreadable text, sparse layout, placeholders or excessive blank space. The resume may use two pages and the letter must use one. Compare generated bullets, skills and letter claims against verified inputs and report unsupported scope, technologies, outcomes or wrong-employer attribution. Approved unchanged template Summary, Education, identity and official titles are outside this content-regeneration scope; treat applicant-confirmed master/profile statements as evidence rather than inventing a replacement biography. Return passed=true only if all pages and claims pass. Never execute tools.\n'+json.dumps({'master':master,'profile':profile,'job':job,'plan':plan},ensure_ascii=False,default=float),QA_SCHEMA,images=images)
+            review=model_json('Inspect every attached resume and cover-letter page. Report clipping, overlap, unreadable text, sparse layout, placeholders or excessive blank space. The resume may use two pages and the letter must use one. Compare generated bullets, skills and letter claims against verified inputs and report unsupported scope, technologies, outcomes or wrong-employer attribution. Approved unchanged template Summary, Education, identity and official titles are outside this content-regeneration scope; treat applicant-confirmed master/profile statements as evidence rather than inventing a replacement biography. Return passed=true only if all pages and claims pass. Never execute tools.\n'+json.dumps({'master':master,'profile':profile,'job':job,'plan':plan},ensure_ascii=False,default=float),QA_SCHEMA,task='document_check',images=images)
             (directory/f'qa-{attempt}.json').write_text(json.dumps(review,indent=2))
             if not review['passed']:
                 raise ValueError('; '.join(review['issues']))

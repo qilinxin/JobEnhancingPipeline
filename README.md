@@ -20,7 +20,7 @@ A personal job-search pipeline. It reads job postings, scores each one against a
 
 ## Built with
 
-Python 3.13, PostgreSQL 17, Playwright, the Codex CLI for model calls, python-docx and LibreOffice for documents, Docker Compose, and AWS CloudFormation templates for a Fargate deployment. The Job Library runs on the Python standard library HTTP server.
+Python 3.13, PostgreSQL 17, Playwright, the Codex CLI or the Claude Code CLI for model calls, python-docx and LibreOffice for documents, Docker Compose, and AWS CloudFormation templates for a Fargate deployment. The Job Library runs on the Python standard library HTTP server.
 
 ## Prompts for building your own
 
@@ -37,12 +37,12 @@ Python 3.13, PostgreSQL 17, Playwright, the Codex CLI for model calls, python-do
 
 - Apply the database schema. See [optional host development setup](#optional-host-development-setup).
 - Add your private inputs to `local/resume/`: `resume_master.md`, `applicant_profile.md`, `resume_template.docx` and `cover_letter_style.docx`. Git ignores this directory.
-- Sign in to the Codex CLI.
+- Sign in to the Codex CLI, or to the Claude Code CLI when `config/workflow.toml` selects it. See [choosing the model assistant](docs/CODEX_WORKERS.md#model-provider).
 
 ## Project layout
 
 - [workflow/](workflow/) runs the daily steps in order. Start with [start_job.sh](start_job.sh).
-- [core/](core/) holds the shared settings, prompt loading and Codex CLI wrapper. It imports no other project package.
+- [core/](core/) holds the shared settings, prompt loading and the Codex and Claude CLI wrappers. It imports no other project package.
 - [collector/](collector/) contains one adapter for each job board and the shared reading and storage loop.
 - [storage/](storage/) writes captures, classifies repeats and maintains PostgreSQL. The [SQL files](storage/sql/) include the schema, migrations and verification query.
 - [scoring/](scoring/) runs company review and resume matching.

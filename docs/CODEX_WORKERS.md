@@ -54,6 +54,27 @@ Official references: [CLI non-interactive execution](https://learn.chatgpt.com/d
 
 Platform state can change independently: after browser restart LinkedIn required sign-in, SEEK's “new to you” filter reported no new results, and Indeed showed an access challenge. These are recorded as source blockers or successful zero results, not hidden with retries or changed filters. The default launcher is containerized even when a source is unavailable.
 
+## Model provider
+
+Company review, scoring, document planning and the page check each send one structured request to a command-line assistant. `[model]` in `config/workflow.toml` chooses it:
+
+```toml
+[model]
+provider = "claude"      # or "codex"
+claude_model = ""        # empty uses the CLI's default
+
+[model.tasks]
+company_review = "codex" # optional choice for one task
+```
+
+The tasks are `company_review`, `scoring`, `document_plan` and `document_check`. `JOB_MODEL_PROVIDER=claude ./start_job.sh` overrides every choice for one run. `./start_all.sh status` reports the assistants in use and whether each is signed in.
+
+- Codex runs through `codex exec` with a read-only sandbox.
+- Claude runs through `claude -p` in an empty temporary folder with no tools, except web search for company review and file reading for the page images copied into that folder. It needs the Claude Code CLI on `PATH`, at `~/.local/bin/claude`, or named by `JOB_CLAUDE_EXECUTABLE`, and a one-time `claude auth login`.
+- Database settings are removed from the environment of both.
+
+Scores from different assistants are not directly comparable, because each judges the resume evidence itself. Compare a sample of already scored jobs before switching scoring. The container worker carries the Codex CLI only and always uses Codex. The older unstructured document mode (`JOB_DOCUMENT_MODE` other than `structured`) also uses Codex only.
+
 ## Run records
 
 Every pipeline run writes one row to `public.pipeline_runs`, so the two scheduled slots give two rows a day. A run started with `./start_job.sh` is recorded too, with `trigger = 'manual'`; scheduled rows carry their slot, such as `08:30`.

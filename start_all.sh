@@ -238,6 +238,28 @@ codex_status() {
   fi
 }
 
+claude_status() {
+  local claude
+  claude="${JOB_CLAUDE_EXECUTABLE:-$(command -v claude || true)}"
+  [ -n "$claude" ] || { [ -x "$HOME/.local/bin/claude" ] && claude="$HOME/.local/bin/claude"; }
+  if [ -z "$claude" ]; then
+    say "Claude Code CLI: not installed. Company review, scoring and documents need it."
+  elif "$claude" auth status 2>/dev/null | grep -q '"loggedIn": *true'; then
+    say "Claude Code CLI: signed in."
+  else
+    say "Claude Code CLI: installed but not signed in. Run: claude auth login"
+  fi
+}
+
+# Report the assistants that the model settings actually use.
+model_status() {
+  local providers
+  providers="$("$python" -c 'from core.model import TASKS, provider_for; print(" ".join(sorted({provider_for(task) for task in TASKS})))' 2>/dev/null || echo codex)"
+  say "Model provider: $providers (config/workflow.toml, or JOB_MODEL_PROVIDER for one run)."
+  case " $providers " in *" codex "*) codex_status ;; esac
+  case " $providers " in *" claude "*) claude_status ;; esac
+}
+
 status() {
   if ! venv_ready; then
     say "Virtual environment: missing or incomplete. Run ./start_all.sh to prepare it."
@@ -261,7 +283,7 @@ status() {
     say "Job Library: not running."
   fi
   scheduler_status
-  codex_status
+  model_status
 }
 
 action="start"
@@ -293,7 +315,7 @@ case "$action" in
     ensure_chrome
     ensure_web
     scheduler_status
-    codex_status
+    model_status
     say "" "Everything is ready. Run the pipeline with ./start_job.sh."
     if "$open_browser"; then
       if command -v open >/dev/null; then
