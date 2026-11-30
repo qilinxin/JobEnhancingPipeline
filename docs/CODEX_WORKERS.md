@@ -60,7 +60,7 @@ Company review, scoring, document planning and the page check each send one stru
 
 ```toml
 [model]
-provider = "claude"      # or "codex"
+provider = "claude"      # or "codex" or "session"
 claude_model = ""        # empty uses the CLI's default
 
 [model.tasks]
@@ -72,6 +72,8 @@ The tasks are `company_review`, `scoring`, `document_plan` and `document_check`.
 - Codex runs through `codex exec` with a read-only sandbox.
 - Claude runs through `claude -p` in an empty temporary folder with no tools, except web search for company review and file reading for the page images copied into that folder. It needs the Claude Code CLI on `PATH`, at `~/.local/bin/claude`, or named by `JOB_CLAUDE_EXECUTABLE`, and a one-time `claude auth login`.
 - Database settings are removed from the environment of both.
+
+- `session` hands each request to an assistant working in a chat session instead of calling a CLI. The request is saved as a folder under `local/model_requests/` (`JOB_MODEL_EXCHANGE` changes the location) with `prompt.md`, `schema.json`, `request.json` and any page images. The stage stops with `Waiting for an answer in <folder>`. Once `answer.json` exists there, running the same stage again continues: `python -m scoring.delivery_review --run-id N`, `python -m scoring.match_review --run-id N`, or `python -m workflow.daily_pipeline --documents-only`. Answers go through the same validation, score calculation and document build as CLI answers. The folder holds private applicant inputs and stays under the ignored `local/` directory.
 
 Scores from different assistants are not directly comparable, because each judges the resume evidence itself. Compare a sample of already scored jobs before switching scoring. The container worker carries the Codex CLI only and always uses Codex. The older unstructured document mode (`JOB_DOCUMENT_MODE` other than `structured`) also uses Codex only.
 

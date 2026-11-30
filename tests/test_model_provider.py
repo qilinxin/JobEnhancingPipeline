@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from core import claude, model
+from core import claude, handoff, model
 
 
 class ProviderChoiceTests(unittest.TestCase):
@@ -32,6 +32,25 @@ class ProviderChoiceTests(unittest.TestCase):
                 self.assertEqual(model.model_json("p", {}, task="scoring"), {"from": "codex"})
         claude_call.assert_called_once_with("p", {}, web_search=True, images=())
         codex_call.assert_called_once_with("p", {}, web_search=False, images=())
+
+
+class SessionHandoffTests(unittest.TestCase):
+    def test_request_waits_until_its_answer_exists(self):
+        with TemporaryDirectory() as folder, patch.dict("os.environ", {"JOB_MODEL_EXCHANGE": folder, "JOB_MODEL_PROVIDER": "session"}):
+            image = Path(folder) / "render.png"
+            image.write_bytes(b"png")
+            with self.assertRaises(handoff.PendingAnswer):
+                model.model_json("Check.", {"type": "object"}, task="document_check", images=[image])
+            (request,) = [path for path in Path(folder).iterdir() if path.is_dir()]
+            self.assertTrue(request.name.startswith("document_check-"))
+            self.assertEqual((request / "prompt.md").read_text(), "Check.")
+            self.assertEqual(json.loads((request / "request.json").read_text())["images"], ["page-1.png"])
+            self.assertTrue((request / "page-1.png").is_file())
+            (request / "answer.json").write_text('{"passed": true, "issues": []}')
+            self.assertEqual(model.model_json("Check.", {"type": "object"}, task="document_check", images=[image]),
+                             {"passed": True, "issues": []})
+            with self.assertRaises(handoff.PendingAnswer):
+                model.model_json("Check again.", {"type": "object"}, task="document_check")
 
 
 class ClaudeResultTests(unittest.TestCase):

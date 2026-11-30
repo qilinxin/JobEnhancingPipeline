@@ -5,7 +5,8 @@ min_document_score = 75
 cdp_url = "http://127.0.0.1:9222"
 
 [model]
-# Command-line assistant for company review, scoring and documents: "codex" or "claude".
+# Assistant for company review, scoring and documents: "codex" or "claude" (command line),
+# or "session" to save each request for an assistant working in a chat session.
 # JOB_MODEL_PROVIDER overrides every choice here for one run.
 provider = "codex"
 # Claude model alias or full name. Empty uses the CLI's default.
