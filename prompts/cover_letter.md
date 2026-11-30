@@ -31,6 +31,13 @@ on-site role, state full-time on-site availability in the posting city when
 relevant and mention relocation for roles outside Sydney. Verify the company, role, location and date. Use “Hiring
 Manager” when the recipient is unknown and remove all placeholder text.
 
+When the posting asks for AI coding tools or agents, such as Codex, Claude Code,
+Cursor or GitHub Copilot, give one evidence point to the applicant's AI-assisted
+project from the master, described as a personal project, and include the public
+demo link from applicant_profile.md exactly as written so the reader can open it.
+Omit the link when the profile lists none, and leave it out of letters for other
+postings.
+
 Frame the letter around problems the employer needs solved: turning requirements
 into deliverable work, shipping and iterating features, integrating systems and
 maintaining reliable production services. Support these contributions with verified
