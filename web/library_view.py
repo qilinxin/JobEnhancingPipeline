@@ -21,6 +21,7 @@ def icon(name):
         'list': '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
         'grid': '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
         'sliders': '<path d="M3 6h18M3 12h18M3 18h18M8 3v6M16 9v6M9 15v6"/>',
+        'activity': '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
     }
     return f'<svg viewBox="0 0 24 24" aria-hidden="true">{paths[name]}</svg>'
 
@@ -36,9 +37,10 @@ def render_shell(title, body, *, active='jobs', history='', script=False, guest=
     for key, url, label, symbol in (
         ('jobs', '/', 'Captured jobs', 'briefcase'),
         ('filters', '/blacklist', 'Filters', 'sliders'),
+        ('runs', '/runs', 'Pipeline runs', 'activity'),
         ('visitors', '/visitors', 'Visitors', 'list'),
     ):
-        if guest and key == 'visitors':
+        if guest and key in {'runs', 'visitors'}:
             continue
         classes = 'navitem active' if key == active else 'navitem'
         content = f'{icon(symbol)}<span>{label}</span>'

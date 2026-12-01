@@ -356,3 +356,18 @@ progress.scoreline{appearance:none;display:block;width:100%;height:3px;border:0;
 .visit-table th,.visit-table td{padding:10px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .visit-table thead th{font-weight:650;color:var(--ink)}
 .visit-table .number{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.run-scroll{overflow-x:auto;margin:0 0 34px}
+.run-scroll .visit-table{margin:0}
+.run-table th{overflow-wrap:normal;white-space:nowrap}
+.run-table td{overflow-wrap:normal}
+.run-table td:first-child{min-width:130px}
+.run-fixed{white-space:nowrap}
+.run-note{display:block;min-width:160px;color:#8a5a3c;overflow-wrap:anywhere}
+.run-status{display:inline-block;font-size:12px;font-weight:650;line-height:1.5;padding:2px 8px;border-radius:999px;border:1px solid #d9e2dc;background:#f4f7f5;color:#5d6f66;white-space:nowrap}
+.run-status.ok{border-color:#cfe3d7;background:#edf6f0;color:#1d6352}
+.run-status.warn{border-color:#ecdcb8;background:#fbf5e6;color:#7a5a12}
+.run-status.bad{border-color:#eccfc8;background:#fbefec;color:#9a3a26}
+.run-status.live{border-color:#cddcec;background:#eff5fb;color:#2f5f8c}
+.run-error{border:1px solid #eccfc8;background:#fbefec;color:#7c2f1f;border-radius:10px;padding:14px 18px;margin:0 0 20px;line-height:1.6}
+.detail .stats{margin-top:20px}
+@media(max-width:720px){.run-stats .stat{flex:1 1 28%}}

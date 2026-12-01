@@ -15,7 +15,7 @@ from psycopg import Error
 from psycopg.rows import dict_row
 
 from documents.files import DOCUMENT_TYPES, document_file
-from web import auth, visits
+from web import auth, runs, visits
 from web.sample_jobs import SAMPLES, sample_job, sample_rows
 from web.library_view import render_shell, render_library, CSS as LIBRARY_CSS, SCRIPT as LIBRARY_SCRIPT
 from collector.job_boards import source_for_url
@@ -28,6 +28,7 @@ from storage.visibility import CLIENT_DELIVERY_PENALTY, DISPLAY_SCORE, SYDNEY, V
 
 STYLESHEET = LIBRARY_CSS
 CAPTURE_PATH = re.compile(r"/captures/([0-9]{1,18})(?:/download/(resume|cover-letter))?")
+RUN_PATH = re.compile(r"/runs/([0-9]{1,18})")
 PUBLIC_SAMPLES = Path(__file__).resolve().parents[1] / "local/public_samples"
 DOCUMENTS = {"resume": "Resume", "cover-letter": "Cover letter"}
 
@@ -136,8 +137,9 @@ def application_filename(row, kind, suffix, *, include_role=False):
     return "_".join(parts) + suffix
 
 
-def layout(title, body, *, history=""):
-    active = {"Company filters": "companies", "Title filters": "titles", "Visitors": "visitors"}.get(title, "jobs")
+def layout(title, body, *, history="", active=None):
+    active = active or {"Company filters": "companies", "Title filters": "titles", "Visitors": "visitors",
+                        "Pipeline runs": "runs"}.get(title, "jobs")
     if active in {"companies", "titles"}:
         body = filter_tabs(active) + body
         title = "Filters"
@@ -470,6 +472,7 @@ class JobsHandler(BaseHTTPRequestHandler):
             self.respond(HTTPStatus.OK, LIBRARY_SCRIPT, "text/javascript; charset=utf-8")
             return
         capture = CAPTURE_PATH.fullmatch(target.path)
+        run = RUN_PATH.fullmatch(target.path)
         try:
             if target.path == "/healthz":
                 with connect() as conn:
@@ -556,6 +559,14 @@ class JobsHandler(BaseHTTPRequestHandler):
             elif target.path == "/visitors":
                 with connect() as conn:
                     body = layout("Visitors", visits.page(conn, SYDNEY.key), history=detail_capture_history(conn))
+            elif target.path == "/runs":
+                with connect() as conn:
+                    body = layout("Pipeline runs", runs.list_page(conn), history=detail_capture_history(conn))
+            elif run:
+                with connect() as conn:
+                    body = runs.detail_page(conn, int(run[1]))
+                    if body is not None:
+                        body = layout(f"Run {int(run[1])}", body, history=detail_capture_history(conn), active="runs")
             elif capture:
                 capture_id = int(capture[1])
                 kind = capture[2]
@@ -607,7 +618,7 @@ class JobsHandler(BaseHTTPRequestHandler):
             )
             return
         if body is None:
-            title = "Document not found" if capture and capture[2] else "Capture not found"
+            title = "Run not found" if run else "Document not found" if capture and capture[2] else "Capture not found"
             self.respond(HTTPStatus.NOT_FOUND, layout(title, f"<h1>{title}</h1>"))
         else:
             if guest:
