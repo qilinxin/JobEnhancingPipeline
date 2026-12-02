@@ -174,6 +174,11 @@ to the matching role in the master. The scoring command also uses
 the same Markdown master for resume matching, starting at the Summary section.
 On a new checkout, place your private master at `local/resume/resume_master.md` with a `## Summary` heading. Git ignores this file.
 
+To leave a role out for particular employers, add a line such as
+`**Omit for employers:** Example Bank, Example Group` under that role's heading in the master.
+Documents for a posting from one of those employers are then planned without the role:
+it is removed from the master and from the resume layout for that application only.
+
 For cover letters, map the
 posting's main responsibilities and mandatory requirements to verified evidence
 before drafting. Use the [Markdown cover letter template](documents/templates/cover_letter.md)

@@ -56,6 +56,34 @@ def role_evidence(master, roles):
     return sources
 
 
+def employer_inputs(master, template, company, directory):
+    """Drop the roles the master marks "**Omit for employers:** A, B" when the posting is from A or B."""
+    head,rest=master.split('## Work Experience',1)
+    experience,mark,tail=rest.partition('\n## ')
+    intro,*sections=re.split(r'(?m)^### ',experience)
+    def omitted(section):
+        names=re.search(r'(?m)^\*\*Omit for employers:\*\*(.*)$',section)
+        return any(name.strip() and re.search(r'(?<!\w)'+re.escape(name.strip())+r'(?!\w)',company or '',re.I)
+                   for name in (names[1].split(',') if names else ()))
+    dropped=[index for index,section in enumerate(sections) if omitted(section)]
+    if not dropped:
+        return master,template
+    document=Document(template)
+    roles,_=inventory(document)
+    if len(roles)!=len(sections) or len(dropped)==len(sections):
+        raise ValueError('Master and template role counts differ; explicit template reconciliation required.')
+    paragraphs=document.paragraphs
+    skills=next(i for i,p in enumerate(paragraphs) if p.text.strip()=='Skills')
+    for index in dropped:
+        end=roles[index+1]['role_index']-1 if index+1<len(roles) else skills
+        for paragraph in paragraphs[roles[index]['role_index']-1:end]:
+            paragraph._p.getparent().remove(paragraph._p)
+    trimmed=Path(directory)/'resume_template.docx'
+    document.save(trimmed)
+    kept=''.join('### '+section for index,section in enumerate(sections) if index not in dropped)
+    return head+'## Work Experience'+intro+kept+mark+tail,trimmed
+
+
 def validate_plan(plan, roles, skills, master, profile):
     if plan['skip_reason']:
         return
@@ -205,7 +233,7 @@ def generate_set(job, day, min_score, directory, render=None):
     job={key:job.get(key) for key in ("id","title","company","location","city","description","display_score")}
     master=private_input('resume_master.md').read_text()
     profile=private_input('applicant_profile.md').read_text()
-    template=private_input('resume_template.docx')
+    master,template=employer_inputs(master,private_input('resume_template.docx'),job['company'],directory)
     roles,skills=inventory(Document(template))
     role_evidence(master,roles)
     prompt=stage_prompt('document_plan')+'\n\n'+guidance.ELIGIBILITY_GUIDE+'\n\n'+guidance.RESUME_GUIDE+'\n\n'+guidance.COVER_LETTER_GUIDE

@@ -5,7 +5,7 @@ from datetime import date
 import unittest
 from docx import Document
 from docx.shared import Pt
-from documents.structured import inventory, validate_plan, build_resume, build_letter
+from documents.structured import employer_inputs, inventory, role_evidence, validate_plan, build_resume, build_letter
 
 
 class DocumentPlanTests(unittest.TestCase):
@@ -59,3 +59,36 @@ class DocumentPlanTests(unittest.TestCase):
             self.assertEqual(output.styles['Normal'].font.name,'Cambria')
             self.assertEqual(output.styles['Normal'].font.size.pt,11.5)
             self.assertNotIn('Previous employer','\n'.join(p.text for p in output.paragraphs))
+
+    def two_roles(self, directory):
+        document=Document()
+        for text in ('Applicant','contact','Summary','Unchanged summary','Work Experience',
+                     'Intern','Example Lab | Jan 2026 – Apr 2026','Description','• Lab bullet','',
+                     'Engineer','Example Company | Jan 2020 – May 2023','Description','• Old bullet',
+                     'Skills','Backend: Java','Education','Degree'):
+            document.add_paragraph(text)
+        template=Path(directory)/'template.docx'
+        document.save(template)
+        master=('# Applicant\n\n## Work Experience\n\n### Intern — Example Lab\n\n**Omit for employers:** Big Bank, Other Group\n\n'
+                '- Ran load tests.\n\n### Engineer — Example Company\n\n- Built Java APIs.\n\n## Skills\n\n- Java\n')
+        return master,template
+
+    def test_role_marked_for_an_employer_is_left_out_of_master_and_template(self):
+        with TemporaryDirectory() as directory:
+            master,template=self.two_roles(directory)
+            output=Path(directory)/'run';output.mkdir()
+            trimmed_master,trimmed=employer_inputs(master,template,'Big Bank Limited',output)
+            self.assertNotIn('Example Lab',trimmed_master)
+            self.assertIn('### Engineer — Example Company',trimmed_master)
+            self.assertTrue(trimmed_master.endswith('## Skills\n\n- Java\n'))
+            text=[p.text for p in Document(trimmed).paragraphs]
+            self.assertEqual(text[4:7],['Work Experience','Engineer','Example Company | Jan 2020 – May 2023'])
+            roles,_=inventory(Document(trimmed))
+            self.assertEqual(len(role_evidence(trimmed_master,roles)),1)
+            self.assertEqual(len(Document(template).paragraphs),18)  # The approved template is untouched.
+
+    def test_other_employers_keep_every_role(self):
+        with TemporaryDirectory() as directory:
+            master,template=self.two_roles(directory)
+            for company in ('Big Technology Bank','Example Company',None):
+                self.assertEqual(employer_inputs(master,template,company,directory),(master,template))
