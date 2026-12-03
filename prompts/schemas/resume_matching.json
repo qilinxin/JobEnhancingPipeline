@@ -27,7 +27,6 @@
             "type": "string",
             "enum": [
               "core",
-              "alternative",
               "peripheral",
               "absent"
             ]

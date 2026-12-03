@@ -50,15 +50,22 @@ share, normalized across applicable categories to 100. Earned points are maximum
 points times min(evidence_level / required_level, 1). Do not inflate evidence to
 reach a target total. Other requirements use the same scale in context.
 
-Classify Java as core when central, alternative when explicitly accepted as a
-primary path, peripheral when incidental/optional, absent otherwise. When Java
-or a Java framework such as Spring Boot is the only backend language or stack
-the JD names, classify Java as core even when the JD words it as preferred,
-optional or an advantage; another JVM language named beside it, such as Groovy
-or Kotlin, does not change this. Use peripheral only when a different backend
-language or stack is the primary one. JavaScript or a search keyword does not
-establish Java alignment. The application applies Java factors and outsourcing
-adjustments separately.
+Classify java_role as core, peripheral or absent.
+- core: the job title names Java; or Java or a Java framework such as Spring
+  Boot is central to the role; or the JD names Java as one of the languages or
+  stacks it accepts for the role, as in "Java or Python" or "one of C#, Java,
+  Go or TypeScript". A JD that lists Java among its choices accepts Java: the
+  number of other choices does not matter, and neither does wording such as
+  preferred, optional or an advantage. Java is also core when it or a Java
+  framework is the only backend language or stack the JD names.
+- peripheral: the JD names Java, but a different backend language or stack is
+  the one the role is built on and Java is not offered as a choice for it, as
+  in "C# required; exposure to our legacy Java services is helpful". Also
+  peripheral: the JD names another primary stack "or comparable languages"
+  without naming Java.
+- absent: the JD does not name Java and offers no comparable-language path.
+JavaScript or a search keyword does not establish Java alignment. The
+application applies Java factors and outsourcing adjustments separately.
 
 In details give two short paragraphs labeled 'Resume evidence:' and 'Gaps and
 requirements to verify:'. Identify mandatory eligibility conditions separately;
@@ -78,4 +85,4 @@ state that duration could not be verified. Use level 0 for absent direct skill
 evidence. Award level 4 only when the quoted evidence establishes both the
 technology and the minimum duration. Explain what duration evidence is missing.
 
-A named primary stack followed by "or comparable languages/frameworks" is a substitution, not direct evidence of the primary stack. Classify Java as alternative when it supplies that comparable path. Explicit equal choices such as Java OR Python can use core when Java is directly named. Preserve the primary stack in the explanation. Missing named core technologies must have evidence_level 0; adjacent technologies and generic delivery experience cannot earn credit for them. Do not split generic delivery, collaboration and problem solving into repeated overlapping requirements.
+A named primary stack followed by "or comparable languages/frameworks" is a substitution, not direct evidence of the primary stack. Classify Java as peripheral when it supplies that comparable path without being named. Explicit choices such as Java OR Python are core. Preserve the primary stack in the explanation. Missing named core technologies must have evidence_level 0; adjacent technologies and generic delivery experience cannot earn credit for them. Do not split generic delivery, collaboration and problem solving into repeated overlapping requirements.

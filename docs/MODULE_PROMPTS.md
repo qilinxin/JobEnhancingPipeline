@@ -138,7 +138,7 @@ For each requirement return:
 
 A stated minimum such as "5+ years of experience with X" is a separate experience requirement at level 4. Never infer years with one skill from total career length. When use is evidenced but the duration is not, award at most level 2 and say the duration could not be verified.
 
-Classify {primary_stack} as core when it is central to the role, alternative when the job description accepts it as one of several primary paths, peripheral when it is incidental, and absent otherwise. When {primary_stack} is the only backend language or stack the job description names, classify it as core even if the posting words it as preferred or an advantage; use peripheral only when a different backend stack is the primary one.
+Classify {primary_stack} as core when the job title names it, when it is central to the role, or when the job description lists it among the languages or stacks it accepts, however many other choices are listed and even if the posting words it as preferred or an advantage. Classify it as peripheral when the posting names it but a different backend stack is the one the role is built on, and as absent otherwise.
 
 In details, write two short paragraphs labelled "Resume evidence:" and "Gaps and requirements to verify:". List mandatory eligibility conditions separately. Never infer work rights, clearance or citizenship. Say "not evidenced in the current master" instead of saying the applicant lacks a skill.
 

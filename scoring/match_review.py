@@ -4,6 +4,7 @@ import argparse
 from datetime import date
 import json
 import os
+import re
 import subprocess
 import sys
 from itertools import batched
@@ -31,6 +32,11 @@ REQUIREMENT_FIELDS = {"name": "string", "category": "string", "jd_quote": "strin
 SCHEMA = json.loads((Path(__file__).resolve().parents[1] / "prompts/schemas/resume_matching.json").read_text())
 
 PROMPT = stage_prompt("resume_matching")
+
+
+def java_alignment(title, role):
+    """A title that names Java makes it core, whatever the description suggests."""
+    return "core" if re.search(r"(?<![A-Za-z])java(?![A-Za-z])", title or "", re.I) else role
 
 
 def score_run(run_id, *, rescore=False, capture_id=None, missing_breakdown=False, capture_day=None):
@@ -94,7 +100,7 @@ def score_run(run_id, *, rescore=False, capture_id=None, missing_breakdown=False
                             print(f"Capture {row['id']} requires review: {error}", file=sys.stderr)
                             continue
                         details = f"Score breakdown: {breakdown}.\n\n{details}"
-                        java_role = result["java_role"]
+                        java_role = java_alignment(row["title"], result["java_role"])
                         factor = JAVA_FACTORS[java_role]
                         ledger["java_role"] = java_role
                         ledger["java_factor"] = factor
