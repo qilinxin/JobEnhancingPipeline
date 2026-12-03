@@ -51,9 +51,14 @@ points times min(evidence_level / required_level, 1). Do not inflate evidence to
 reach a target total. Other requirements use the same scale in context.
 
 Classify Java as core when central, alternative when explicitly accepted as a
-primary path, peripheral when incidental/optional, absent otherwise. JavaScript
-or a search keyword does not establish Java alignment. The application applies
-Java factors and outsourcing adjustments separately.
+primary path, peripheral when incidental/optional, absent otherwise. When Java
+or a Java framework such as Spring Boot is the only backend language or stack
+the JD names, classify Java as core even when the JD words it as preferred,
+optional or an advantage; another JVM language named beside it, such as Groovy
+or Kotlin, does not change this. Use peripheral only when a different backend
+language or stack is the primary one. JavaScript or a search keyword does not
+establish Java alignment. The application applies Java factors and outsourcing
+adjustments separately.
 
 In details give two short paragraphs labeled 'Resume evidence:' and 'Gaps and
 requirements to verify:'. Identify mandatory eligibility conditions separately;
