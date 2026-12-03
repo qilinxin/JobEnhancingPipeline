@@ -110,7 +110,13 @@ Then calculate the score:
 
 Store the score, a readable breakdown and the full requirement ledger as JSON. Score batches in parallel, and skip postings that need clearance or citizenship the applicant cannot establish.
 
-Done means: unit tests cover the calculation, each rejection rule and the caps, and a command can rescore one capture.
+Keep scores stable. A model reads the same posting a little differently each time, so do not ask twice:
+- Store the model's assessment in the ledger with a hash of the prompt, the schema and the resume master.
+- Before calling the model, look for a scored posting with the same title and the same text. Treat two texts as the same when at least 80% of their three-word phrases match, which covers reposts and second listings that differ in boilerplate or bullets.
+- When that assessment carries the current hash and all its quotes appear in this text, reuse it and make no call. Send several listings of one posting in the same run as one request.
+- When the hash differs, or on a rescore, send the earlier assessment with the posting and tell the model to change only what the new rules or master require. Offer a flag that assesses anew.
+
+Done means: unit tests cover the calculation, each rejection rule, the caps and the same-posting check, and a command can rescore one capture.
 ```
 
 ### Runtime prompt
@@ -126,19 +132,24 @@ Extract every named technology, framework, platform, tool, language, database, p
 - Group explicit alternatives, such as "{primary_stack} or Python", into one requirement and assess the best supported path. Name the other accepted paths in the explanation.
 - Do not repeat one requirement in two categories. Distinguish required from preferred.
 - Generic delivery experience is not evidence of a named technology.
+- Return one requirement for each named technology and one for each distinct practice. Keep a phrase that describes one thing, such as "secure, scalable and resilient services", as one requirement.
+- Leave out work arrangements, location, salary, benefits and eligibility conditions.
+- Apply these rules the same way to every job. The same text must yield the same requirements and levels each time.
 
 For each requirement return:
 - name: the concrete skill, keeping the job description's technology names, in at most 8 words.
-- category: technical, experience, domain or preferred.
+- category: technical, experience, domain or preferred, chosen by what the requirement is and not by how the posting words it. A named technology or a technical practice is technical, including "experience building X". Years, seniority, leadership, communication and education are experience. Industry knowledge and business responsibilities are domain. Anything marked as preferred or an advantage is preferred.
 - jd_quote: an exact contiguous quote from this job description, at most 20 words.
 - required_level: 4 for expert or production ownership; 3 for strong, hands-on or commercial experience, or a core requirement with no depth stated; 2 for working knowledge; 1 for familiarity or exposure. Judge the meaning in context.
-- evidence_level: 0 for not evidenced in the supplied master; 1 for a skills-list mention; 2 for evidenced working knowledge; 3 for substantial hands-on implementation; 4 for deep ownership. A certification alone is not production ownership. Do not infer a product from an adjacent tool.
+- evidence_level: 0 for not evidenced in the supplied master. A named technology earns credit only when the master names that same technology, unless the posting itself accepts similar tools. A practice earns exactly 1 when the master shows only a different activity that would transfer, and never more. Direct evidence earns 1 for a skills-list mention; 2 when the applicant used it, took part in it or holds a certification in it; 3 when the applicant built, implemented, designed or tuned something with it; 4 only for stated ownership or expert depth. Internship and personal-project work is direct evidence, capped at 3. Scale qualifiers such as large-scale or enterprise do not turn direct evidence into transferable evidence.
 - resume_quote: an exact contiguous quote from the master that supports the level. Use an empty string when evidence_level is 0.
 - explanation: the reason, the project context, whether the evidence is direct or transferable, and what the applicant should confirm for a gap. At most 25 words.
 
 A stated minimum such as "5+ years of experience with X" is a separate experience requirement at level 4. Never infer years with one skill from total career length. When use is evidenced but the duration is not, award at most level 2 and say the duration could not be verified.
 
 Classify {primary_stack} as core when the job title names it, when it is central to the role, or when the job description lists it among the languages or stacks it accepts, however many other choices are listed and even if the posting words it as preferred or an advantage. Classify it as peripheral when the posting names it but a different backend stack is the one the role is built on, and as absent otherwise.
+
+A job may carry previous_assessment, the requirements and levels recorded earlier for the same posting text. Start from it, keep every entry that is still correct, and add only what it missed.
 
 In details, write two short paragraphs labelled "Resume evidence:" and "Gaps and requirements to verify:". List mandatory eligibility conditions separately. Never infer work rights, clearance or citizenship. Say "not evidenced in the current master" instead of saying the applicant lacks a skill.
 

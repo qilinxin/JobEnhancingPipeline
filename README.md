@@ -229,6 +229,14 @@ validates quotes and calculates category-normalized points. Missing evidence mea
 that the current master needs confirmation, not that the applicant lacks experience.
 The current master remains the sole source of candidate claims.
 
+One posting text keeps one assessment. Listings that share a title and differ
+only in boilerplate, bullets or spacing are scored from the same requirement
+list, so a repost or a second listing cannot drift from the first. An assessment
+stands for as long as the prompt, the schema and the master it was made from.
+When one of them changes, the next score run sends the posting to the model with
+its previous assessment, and the model revises only what the change affects.
+Add `--fresh` to assess a posting anew without its previous assessment.
+
 To enrich one Sydney capture date without repeating completed ledgers:
 
 ```sh
@@ -239,6 +247,8 @@ A date run recalculates eligible scores from the evidence ledger. Screening zero
 company/title filters and duplicates remain excluded. Existing generated documents
 are preserved. Changes to verified experience require a new score run; use
 `--run-id <id> --rescore` (optionally `--capture-id <id>`) after updating the master.
+While the prompt and the master are unchanged, a rescore recalculates from the
+recorded assessment and makes no model call.
 
 ## Local database selection
 

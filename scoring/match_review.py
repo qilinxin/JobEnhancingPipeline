@@ -2,11 +2,13 @@
 
 import argparse
 from datetime import date
+import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
+from functools import lru_cache
 from itertools import batched
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -14,7 +16,7 @@ from pathlib import Path
 from psycopg import Error
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
-from .requirements import calculate_requirements, CATEGORY_POINTS
+from .requirements import calculate_requirements, normalized
 
 from core.model import model_json
 from core.context import private_input, stage_prompt
@@ -32,6 +34,7 @@ REQUIREMENT_FIELDS = {"name": "string", "category": "string", "jd_quote": "strin
 SCHEMA = json.loads((Path(__file__).resolve().parents[1] / "prompts/schemas/resume_matching.json").read_text())
 
 PROMPT = stage_prompt("resume_matching")
+SAME_POSTING = 0.8
 
 
 def java_alignment(title, role):
@@ -39,7 +42,39 @@ def java_alignment(title, role):
     return "core" if re.search(r"(?<![A-Za-z])java(?![A-Za-z])", title or "", re.I) else role
 
 
-def score_run(run_id, *, rescore=False, capture_id=None, missing_breakdown=False, capture_day=None):
+@lru_cache(maxsize=4096)
+def text_and_phrases(description):
+    text = normalized(description)
+    words = re.findall(r"[a-z0-9]+", text)
+    return text, frozenset(" ".join(words[index:index + 3]) for index in range(len(words) - 2))
+
+
+def same_posting(first, second):
+    """Listings of one posting share a title and differ only in boilerplate, bullets or spacing."""
+    if normalized(first["title"] or "") != normalized(second["title"] or ""):
+        return False
+    (text, phrases), (other_text, other_phrases) = text_and_phrases(first["description"]), text_and_phrases(second["description"])
+    if text == other_text:
+        return True
+    return bool(phrases and other_phrases) and len(phrases & other_phrases) / len(phrases | other_phrases) >= SAME_POSTING
+
+
+def recorded(capture):
+    """The model's assessment as stored in a capture's ledger."""
+    ledger = capture["match_breakdown"]
+    return {"capture": capture["id"], "basis": ledger.get("basis"), "details": ledger.get("details", ""),
+            "java_role": ledger.get("assessed_java_role", ledger.get("java_role")),
+            "requirements": [{field: item[field] for field in REQUIREMENT_FIELDS} for item in ledger["requirements"]]}
+
+
+def earlier_assessment(row, scored, basis):
+    """Prefer an assessment made with the current rules and master, then this capture's own, then the latest."""
+    matches = [capture for capture in scored if same_posting(row, capture)]
+    matches.sort(key=lambda capture: (capture["match_breakdown"].get("basis") != basis, capture["id"] != row["id"]))
+    return recorded(matches[0]) if matches else None
+
+
+def score_run(run_id, *, rescore=False, capture_id=None, missing_breakdown=False, capture_day=None, fresh=False):
     try:
         with connect() as conn, conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
@@ -71,52 +106,104 @@ def score_run(run_id, *, rescore=False, capture_id=None, missing_breakdown=False
             resume = RESUME_PATH.read_text(encoding="utf-8").partition("## Summary\n")[2].strip()
             if not resume:
                 raise ValueError("The resume master is missing its Summary section or resume content.")
+            # An assessment stands for as long as the rules and the master it was made from.
+            basis = hashlib.sha256("\0".join((PROMPT, json.dumps(SCHEMA, sort_keys=True), resume)).encode()).hexdigest()[:16]
+            scored = []
+            if not fresh:
+                cur.execute(
+                    """SELECT id, title, description, match_breakdown FROM public.linkedin_job_captures
+                       WHERE match_breakdown ? 'requirements' AND lower(btrim(title)) = ANY(%s)
+                       ORDER BY captured_at DESC, id DESC""",
+                    (list({row["title"].strip().lower() for row in captures}),),
+                )
+                scored = cur.fetchall()
             print(f"Resume matching for run {run_id}: {len(captures)} jobs pending.", flush=True)
+            review_folder = Path(os.environ.get("JOB_RUN_DIR", Path(__file__).resolve().parents[1] / "local")) / "scoring_review"
             saved = 0
+
+            def save(row, result, *, shared_with=None, review=True):
+                """Store the score this assessment gives the capture. False when its quotes do not hold for this text."""
+                nonlocal saved
+                details = result["details"].strip()
+                try:
+                    score, ledger, breakdown = calculate_requirements(result["requirements"], row["description"], resume)
+                except ValueError as error:
+                    if review:
+                        review_folder.mkdir(parents=True, exist_ok=True)
+                        (review_folder / f"{row['id']}.json").write_text(
+                            json.dumps({"error": str(error), "result": result}, ensure_ascii=False, indent=2),
+                            encoding="utf-8",
+                        )
+                        print(f"Capture {row['id']} requires review: {error}", file=sys.stderr)
+                    return False
+                java_role = java_alignment(row["title"], result["java_role"])
+                factor = JAVA_FACTORS[java_role]
+                ledger.update(java_role=java_role, java_factor=factor, assessed_java_role=result["java_role"],
+                              details=details, basis=basis)
+                details = (f"Score breakdown: {breakdown}.\n\n{details}"
+                           f"\n\nJava alignment: {java_role.capitalize()} (×{factor:g}). Base score: {score:.2f}.")
+                if shared_with:
+                    ledger["shared_with"] = shared_with
+                    details += f"\n\nCapture {shared_with} carries the same posting text. This score uses its assessment."
+                cur.execute(
+                    """UPDATE public.linkedin_job_captures SET match_score = %s, match_details = %s, match_breakdown = %s
+                       WHERE id = %s AND captured_at = %s AND description = %s
+                         AND capture_kind <> 'duplicate' AND NOT clearance_required AND NOT company_blacklisted
+                         AND (%s OR match_score IS NULL OR NULLIF(btrim(match_details), '') IS NULL OR match_breakdown IS NULL)""",
+                    (round(score * factor, 2), details, Jsonb(ledger), row["id"], row["captured_at"], row["description"], rescore),
+                )
+                saved += cur.rowcount
+                if cur.rowcount:
+                    (review_folder / f"{row['id']}.json").unlink(missing_ok=True)
+                return True
+
+            # The same posting text keeps its assessment. Only new text, or text assessed under
+            # other rules or another master, goes to the model, and one request covers every listing of it.
+            postings = []
+            for row in captures:
+                earlier = earlier_assessment(row, scored, basis)
+                if earlier and earlier["basis"] == basis and save(
+                        row, earlier, shared_with=earlier["capture"] if earlier["capture"] != row["id"] else None, review=False):
+                    continue
+                listings = next((listings for listings in postings if same_posting(listings[0][0], row)), None)
+                if listings:
+                    listings.append((row, earlier))
+                else:
+                    postings.append([(row, earlier)])
+            conn.commit()
+            if saved:
+                print(f"Resume matching for run {run_id}: {saved}/{len(captures)} use an assessment recorded earlier.", flush=True)
+
             def evaluate(group):
-                jobs = [{"id": row["id"], "title": row["title"], "company": posting_fields(row)[0],
-                         "description": row["description"]} for row in group]
+                jobs = []
+                for listings in group:
+                    row, earlier = listings[0]
+                    jobs.append({"id": row["id"], "title": row["title"], "company": posting_fields(row)[0],
+                                 "description": row["description"]})
+                    if earlier:
+                        jobs[-1]["previous_assessment"] = {
+                            "java_role": earlier["java_role"], "requirements": earlier["requirements"]}
                 payload = json.dumps({"resume": resume, "jobs": jobs}, ensure_ascii=False)
                 return model_json(PROMPT + "\n" + payload, SCHEMA, task="scoring")["matches"]
 
-            groups = list(batched(captures, 4))
-            with ThreadPoolExecutor(max_workers=3) as pool:
-                for group, matches in zip(groups, pool.map(evaluate, groups)):
-                    originals = {row["id"]: row for row in group}
-                    for result in matches:
-                        row = originals.get(result["id"])
-                        if row is None:
-                            continue
-                        details = result["details"].strip()
-                        try:
-                            score, ledger, breakdown = calculate_requirements(result["requirements"], row["description"], resume)
-                        except ValueError as error:
-                            review_folder = Path(os.environ.get("JOB_RUN_DIR", Path(__file__).resolve().parents[1] / "local")) / "scoring_review"
-                            review_folder.mkdir(parents=True, exist_ok=True)
-                            (review_folder / f"{row['id']}.json").write_text(
-                                json.dumps({"error": str(error), "result": result}, ensure_ascii=False, indent=2),
-                                encoding="utf-8",
-                            )
-                            print(f"Capture {row['id']} requires review: {error}", file=sys.stderr)
-                            continue
-                        details = f"Score breakdown: {breakdown}.\n\n{details}"
-                        java_role = java_alignment(row["title"], result["java_role"])
-                        factor = JAVA_FACTORS[java_role]
-                        ledger["java_role"] = java_role
-                        ledger["java_factor"] = factor
-                        details += f"\n\nJava alignment: {java_role.capitalize()} (×{factor:g}). Base score: {score:.2f}."
-                        cur.execute(
-                            """UPDATE public.linkedin_job_captures SET match_score = %s, match_details = %s, match_breakdown = %s
-                               WHERE id = %s AND captured_at = %s AND description = %s
-                                 AND capture_kind <> 'duplicate' AND NOT clearance_required AND NOT company_blacklisted
-                                 AND (%s OR match_score IS NULL OR NULLIF(btrim(match_details), '') IS NULL OR match_breakdown IS NULL)""",
-                            (round(score * factor, 2), details, Jsonb(ledger), row["id"], row["captured_at"], row["description"], rescore),
-                        )
-                        saved += cur.rowcount
-                        if cur.rowcount:
-                            (Path(os.environ.get("JOB_RUN_DIR", Path(__file__).resolve().parents[1] / "local")) / "scoring_review" / f"{row['id']}.json").unlink(missing_ok=True)
-                    conn.commit()
-                    print(f"Resume matching for run {run_id}: {saved}/{len(captures)} saved.", flush=True)
+            while postings:
+                apart = []
+                groups = list(batched(postings, 4))
+                with ThreadPoolExecutor(max_workers=3) as pool:
+                    for group, matches in zip(groups, pool.map(evaluate, groups)):
+                        results = {result["id"]: result for result in matches}
+                        for listings in group:
+                            first = listings[0][0]
+                            result = results.get(first["id"])
+                            if result is None or not save(first, result):
+                                continue
+                            for row, _ in listings[1:]:
+                                if not save(row, result, shared_with=first["id"], review=False):
+                                    # Its text lacks one of the quotes: assess it alone, starting from this result.
+                                    apart.append([(row, dict(result, capture=first["id"], basis=basis))])
+                        conn.commit()
+                        print(f"Resume matching for run {run_id}: {saved}/{len(captures)} saved.", flush=True)
+                postings = apart
             return int(saved != len(captures))
     except (Error, OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as exc:
         print(f"Resume matching stopped for run {run_id}: {exc}", file=sys.stderr)
@@ -131,12 +218,13 @@ def main():
     parser.add_argument("--missing-breakdown", action="store_true", help="Only enrich jobs without a structured requirement ledger.")
     parser.add_argument("--rescore", action="store_true", help="Replace existing match scores.")
     parser.add_argument("--capture-id", type=int, help="Score only this capture within the run.")
+    parser.add_argument("--fresh", action="store_true", help="Assess every posting anew, ignoring assessments recorded for the same text.")
     args = parser.parse_args()
     if args.date:
         with connect() as conn:
             runs = conn.execute("SELECT DISTINCT run_id FROM linkedin_job_captures WHERE (captured_at AT TIME ZONE 'Australia/Sydney')::date = %s ORDER BY run_id", (args.date,)).fetchall()
-        return int(any([score_run(run[0], rescore=True, missing_breakdown=args.missing_breakdown, capture_day=args.date) for run in runs]))
-    return score_run(args.run_id, rescore=args.rescore, capture_id=args.capture_id, missing_breakdown=args.missing_breakdown)
+        return int(any([score_run(run[0], rescore=True, missing_breakdown=args.missing_breakdown, capture_day=args.date, fresh=args.fresh) for run in runs]))
+    return score_run(args.run_id, rescore=args.rescore, capture_id=args.capture_id, missing_breakdown=args.missing_breakdown, fresh=args.fresh)
 
 
 if __name__ == "__main__":
