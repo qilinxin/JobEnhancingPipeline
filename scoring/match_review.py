@@ -122,7 +122,6 @@ def score_run(run_id, *, rescore=False, capture_id=None, missing_breakdown=False
                    FROM public.linkedin_job_captures c JOIN public.linkedin_collection_runs r ON r.id = c.run_id
                    WHERE c.run_id = %s AND r.status IN ('succeeded', 'partial')
                      AND c.capture_kind <> 'duplicate' AND NOT c.clearance_required AND NOT c.company_blacklisted
-                     AND NOT c.citizenship_pr_required
                      AND {TITLE_ALLOWED}
                      AND (%s OR c.match_score IS NULL OR NULLIF(btrim(c.match_details), '') IS NULL OR c.match_breakdown IS NULL)
                      AND (%s::bigint IS NULL OR c.id = %s)

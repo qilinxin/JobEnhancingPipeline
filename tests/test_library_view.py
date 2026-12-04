@@ -26,6 +26,14 @@ class LibraryViewTests(unittest.TestCase):
         self.assertNotIn('style="width:',result)
 
     @patch('web.library_view.document_file', return_value=None)
+    def test_card_shows_level_pay_and_the_citizenship_flag(self,_):
+        row=self.row();row.update(title='Senior Java Engineer',description='Salary: $140,000 - $160,000 + super.',citizenship_pr_required=True)
+        result=render_library([row],[],date(2026,11,23))
+        for fact in ('<span class="fact">Senior</span>','<span class="fact">$140k–$160k</span>','<span class="fact flag">Citizenship or PR required</span>'):
+            self.assertIn(fact,result)
+        self.assertNotIn('class="fact',render_library([self.row()],[],date(2026,11,23)))
+
+    @patch('web.library_view.document_file', return_value=None)
     def test_empty_view_and_actual_status(self,_):
         result=render_library([],[],date(2026,11,23))
         self.assertIn('No jobs match this view',result)

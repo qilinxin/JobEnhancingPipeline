@@ -95,3 +95,59 @@ def derive_metadata(capture):
         for clause in (" ".join(part.split()).rstrip(".") for part in clauses)
     )
     return city, clearance_required
+
+
+AMOUNT = r"(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(?!\d)\s?(k\b)?(?!\s?(?:m|b|bn|mil|million|billion)\b)"
+PAY = re.compile(rf"\$\s?{AMOUNT}(?:(?:\s?/\s?\w+)?\s*(?:-|–|—|to)\s*(?:(?:A|AU|AUD)?\s?\$\s?)?{AMOUNT})?", re.I)
+PAY_PERIODS = (
+    ("day", re.compile(r"per day|p[./]?d\b|/\s?day|a day|daily|day rate", re.I), (150, 3000)),
+    ("hr", re.compile(r"per hour|p[./]?h\b|/\s?h(?:ou)?r|an hour|hourly", re.I), (20, 300)),
+    ("year", re.compile(r"per annum|p[./]?a\b|a year|per year|/\s?y(?:ea)?r|annual|package|salary|super", re.I), (30000, 700000)),
+)
+NOT_PAY = re.compile(r"\s?(?:[\w-]+ ){0,2}(?:bonus|budget|allowance|voucher|funding|revenue|grant|donation)", re.I)
+LEVELS = (
+    ("Junior", re.compile(r"\b(?:junior|jr|graduate|grad|entry[- ]level|associate|intern|internship|trainee)\b|\b(?:engineer|developer) I\b", re.I)),
+    ("Mid", re.compile(r"\b(?:mid|mid[- ]level|intermediate)\b|\b(?:engineer|developer) II\b", re.I)),
+    ("Senior", re.compile(r"\b(?:senior|sr|snr)\b|\b(?:engineer|developer) III\b", re.I)),
+)
+LEAD = re.compile(r"\b(?:lead|principal|staff|head of)\b", re.I)
+
+
+def pay_in(text, *, stated=False):
+    """The first pay figure in the text as a short label, or None. A stated pay field needs no period word."""
+    for match in PAY.finditer(text or ""):
+        low, low_k, high, high_k = match.groups()
+        after = text[match.end():match.end() + 45]
+        if NOT_PAY.match(after):
+            continue
+        thousands = bool(low_k or high_k)
+        low, high = (float(value.replace(",", "")) * (1000 if thousands and float(value.replace(",", "")) < 1000 else 1)
+                     if value else None for value in (low, high))
+        # The period word closest to the figure is the one that belongs to it.
+        period = min(((found.start(), name) for name, words, _ in PAY_PERIODS if (found := words.search(after))),
+                     default=(0, None))[1]
+        if period is None:
+            period = "year" if low >= 30000 else next(
+                (name for name, _, (least, most) in PAY_PERIODS[:2] if stated and least <= low <= most), None)
+        least, most = next((bounds for name, _, bounds in PAY_PERIODS if name == period), (1, 0))
+        if not least <= low <= most or (high is not None and not low <= high <= most):
+            continue
+        show = (lambda value: f"${round(value / 1000)}k") if period == "year" else (lambda value: f"${value:,.0f}")
+        label = show(low) if high is None or show(high) == show(low) else f"{show(low)}–{show(high)}"
+        return label if period == "year" else f"{label}/{period}"
+    return None
+
+
+def pay_label(capture):
+    """Pay the posting states, taken from its pay field, then its title, then its description."""
+    return (pay_in(capture.get("salary_text"), stated=True) or pay_in(capture.get("title"), stated=True)
+            or pay_in(capture.get("description")))
+
+
+def level_label(capture):
+    """Seniority the job title states: Junior, Mid, Senior, a span of them, or Lead."""
+    title = capture.get("title") or ""
+    if LEAD.search(title):
+        return "Lead"
+    found = [name for name, words in LEVELS if words.search(title)]
+    return "–".join(dict.fromkeys((found[0], found[-1]))) if found else None

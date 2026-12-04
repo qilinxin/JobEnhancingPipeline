@@ -14,7 +14,7 @@ A personal job-search pipeline. It reads job postings, scores each one against a
 
 - **Every point traces to text.** The model never returns a total score. A result is rejected when a quote is missing from the job description or the resume master. See [auditable match requirements](#auditable-match-requirements).
 - **No invented experience.** Documents select and lightly tailor bullets from a confirmed resume master.
-- **Eligibility comes first.** A posting that requires security clearance, or citizenship or permanent residency the applicant cannot establish, scores zero.
+- **Eligibility comes first.** A posting that requires security clearance scores zero. A posting that requires citizenship or permanent residency keeps its score and carries a flag in the Job Library, and no documents are generated for it.
 - **A person submits.** The pipeline ends at document generation. It does not fill in or submit application forms.
 - **Access controls are respected.** A sign-in wall, CAPTCHA or HTTP 403 stops that source and is reported. You are responsible for following each job board's terms of use.
 
@@ -103,6 +103,7 @@ For a new database, apply [the schema](storage/sql/schema.sql). For an existing 
 10. [Citizenship screening](storage/sql/add_citizenship_screening.sql)
 11. [Display deduplication](storage/sql/add_display_deduplication.sql)
 12. [Requirement evidence ledger](storage/sql/add_match_breakdown.sql)
+13. [Citizenship flag](storage/sql/add_citizenship_flag.sql)
 
 After applying the capture classification migration to an existing database, run `venv/bin/python -m storage.posting` to classify earlier captures and extract their key technologies.
 
@@ -199,9 +200,13 @@ Scheduled runs read `prompts/daily_job_pipeline.md`. Company review, resume matc
 
 ### Mandatory citizenship and permanent residency
 
-After creating a new database or upgrading an existing one, apply `storage/sql/add_citizenship_screening.sql`. It adds `citizenship_pr_required`, detects mandatory Australian citizenship/PR restrictions, backfills existing captures, and enforces a zero score and explanatory match details through a database trigger and constraint. The rule reflects the confirmed subclass 485 visa. Explicit visa alternatives, optional preferences and unrelated citizenship references do not trigger it. Reapply the migration to refresh the detector and backfill after rule changes. Changing the applicant's residency status requires reviewing this rule.
+After creating a new database or upgrading an existing one, apply `storage/sql/add_citizenship_screening.sql`. It adds `citizenship_pr_required`, detects mandatory Australian citizenship/PR restrictions, and backfills existing captures. A database trigger keeps the flag in step with the posting text. `storage/sql/add_citizenship_flag.sql` then removes the zero score this rule first enforced: a flagged posting is scored like any other, the Job Library shows "Citizenship or PR required" on its card, and the document stage leaves it out. The rule reflects the confirmed subclass 485 visa. Explicit visa alternatives, optional preferences and unrelated citizenship references do not trigger it. Reapply the migration to refresh the detector and backfill after rule changes. Changing the applicant's residency status requires reviewing this rule.
 
-Run `venv/bin/python -m unittest discover -s tests -p test_citizenship_screening.py -v` against the migrated local database. The rescore enforcement test rolls back its attempted update.
+Run `venv/bin/python -m unittest discover -s tests -p test_citizenship_screening.py -v` against the migrated local database. The tests roll back their attempted updates.
+
+### Pay and level
+
+Each card shows the pay and the level a posting states. Pay comes from the board's pay field, then the title, then the description, and is shortened to a form such as `$120k–$140k`, `$800–$900/day` or `$95–$110/hr`. A figure counts as pay only when it lies in a plausible range for its period and is not a bonus, budget or allowance. Level comes from the job title alone: Junior, Mid, Senior, a span such as Mid–Senior, or Lead for lead, principal and staff roles. `storage/metadata.py` holds both rules, and nothing is stored: the labels are worked out when the page is shown, so earlier captures show them too.
 
 ### Cross-platform display deduplication
 

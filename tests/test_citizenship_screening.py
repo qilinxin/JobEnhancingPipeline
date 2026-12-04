@@ -27,19 +27,7 @@ class CitizenshipScreeningTests(unittest.TestCase):
                 with self.subTest(text=text):
                     self.assertEqual(conn.execute('SELECT public.requires_citizenship_pr(%s)', (text,)).fetchone()[0], expected)
 
-    def test_rescoring_cannot_override_restriction(self):
-        with connect() as conn:
-            row = conn.execute('SELECT id FROM linkedin_job_captures WHERE citizenship_pr_required LIMIT 1').fetchone()
-            self.assertIsNotNone(row)
-            with conn.transaction(force_rollback=True):
-                score, details = conn.execute(
-                    "UPDATE linkedin_job_captures SET match_score=86,match_details='Test rescore' WHERE id=%s RETURNING match_score,match_details",
-                    row,
-                ).fetchone()
-                self.assertEqual(score, 0)
-                self.assertIn('subclass 485', details)
-
-    def test_corrected_requirement_requests_rescoring(self):
+    def test_a_flagged_posting_keeps_its_score(self):
         with connect() as conn:
             row = conn.execute(
                 'SELECT id FROM linkedin_job_captures WHERE citizenship_pr_required AND NOT clearance_required AND NOT company_blacklisted LIMIT 1'
@@ -47,12 +35,25 @@ class CitizenshipScreeningTests(unittest.TestCase):
             self.assertIsNotNone(row)
             with conn.transaction(force_rollback=True):
                 required, score, details = conn.execute(
-                    "UPDATE linkedin_job_captures SET description='Java development. Valid work visas accepted.' WHERE id=%s RETURNING citizenship_pr_required,match_score,match_details",
+                    "UPDATE linkedin_job_captures SET match_score=86,match_details='Test rescore' WHERE id=%s RETURNING citizenship_pr_required,match_score,match_details",
                     row,
                 ).fetchone()
+                self.assertTrue(required)
+                self.assertEqual(score, 86)
+                self.assertEqual(details, 'Test rescore')
+
+    def test_the_flag_follows_the_posting_text(self):
+        with connect() as conn:
+            row = conn.execute(
+                'SELECT id FROM linkedin_job_captures WHERE citizenship_pr_required AND NOT clearance_required AND NOT company_blacklisted LIMIT 1'
+            ).fetchone()
+            self.assertIsNotNone(row)
+            with conn.transaction(force_rollback=True):
+                required = conn.execute(
+                    "UPDATE linkedin_job_captures SET description='Java development. Valid work visas accepted.' WHERE id=%s RETURNING citizenship_pr_required",
+                    row,
+                ).fetchone()[0]
                 self.assertFalse(required)
-                self.assertIsNone(score)
-                self.assertIsNone(details)
 
 
 if __name__ == '__main__':

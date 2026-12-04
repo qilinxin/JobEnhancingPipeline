@@ -6,7 +6,7 @@ from urllib.parse import urlencode
 
 from collector.job_boards import source_for_url
 from documents.files import document_file
-from storage.metadata import posting_fields
+from storage.metadata import level_label, pay_label, posting_fields
 from storage.visibility import SYDNEY
 
 CSS = Path(__file__).with_name('library.css').read_text()
@@ -113,6 +113,9 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
         mode = ' · ' + mode_match[0].title() if mode_match and mode_match[0].lower() not in city.lower() else ''
         captured = f'<span class="dot">·</span><span>{row["captured_at"].astimezone(SYDNEY):%d %b %Y}</span>' if keyword and not demo else ''
         tags = ''.join(f'<span class="tag">{safe(t)}</span>' for t in (row['key_technologies'] or []))
+        facts = ''.join(f'<span class="fact">{safe(fact)}</span>' for fact in (level_label(row), pay_label(row)) if fact)
+        if row.get('citizenship_pr_required'):
+            facts += '<span class="fact flag">Citizenship or PR required</span>'
         forms = []
         for status in ('applied', 'excluded'):
             if read_only:
@@ -126,7 +129,7 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
         cards.append(f'''<article class="jobrow" data-source="{safe(source)}" data-score="{score_number}">
 <div class="jobmain"><div class="companyicon" aria-hidden="true">{safe(initials)}</div><div class="jobinfo">
 <h2 class="jobtitle">{title_markup}</h2>
-<div class="companyline"><span>{safe(company)}</span><span class="dot">·</span><span>{safe(city)}{safe(mode)}</span><span class="source{ ' linkedin' if source == 'LinkedIn' else ''}">{safe(source)}</span>{captured}</div>
+<div class="companyline"><span>{safe(company)}</span><span class="dot">·</span><span>{safe(city)}{safe(mode)}</span><span class="source{ ' linkedin' if source == 'LinkedIn' else ''}">{safe(source)}</span>{facts}{captured}</div>
 <div class="tags">{tags}<span class="type"><i></i>{model}</span><span class="documentlinks">{document_links or 'Documents not generated'}</span></div></div></div>
 <div class="score{ ' pending' if score is None else ''}" aria-label="Match score: {score_text}"><strong>{score_text}</strong><small>{'PENDING' if score is None else 'MATCH SCORE'}</small><progress class="scoreline" max="100" value="{max(0,min(100,score_number))}" aria-label="Match score progress"></progress></div>
 <div class="actions"><div class="status-buttons">{''.join(forms)}</div></div></article>''')

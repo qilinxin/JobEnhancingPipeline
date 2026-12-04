@@ -74,6 +74,8 @@ h1{font-size:32px;letter-spacing:-1.1px;font-weight:650;line-height:1.2;margin:0
 .dot{color:#b8c3b9}
 .source{font-size:11px;padding:2px 5px;border:1px solid #dce7e0;border-radius:4px;background:#fafcfb;color:#477260;font-weight:600;letter-spacing:.2px}
 .source.linkedin{color:#66819a;background:#f8fafc;border-color:#e0e8f0}
+.fact{font-size:11px;padding:2px 6px;border-radius:4px;background:#eef3f0;color:#3d5a50;font-weight:600;white-space:nowrap}
+.fact.flag{background:#fdf1e3;color:#8a5a12}
 .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:12px}
 .tag{font-size:12px;color:#77897b;background:#f4f6f3;border:1px solid #edf0ea;border-radius:4px;padding:4px 7px}
 .type{font-size:12px;display:inline-flex;gap:5px;align-items:center;color:#779083}

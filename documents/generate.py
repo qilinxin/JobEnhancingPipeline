@@ -40,6 +40,7 @@ def candidates(conn, day, min_score):
                  FROM public.linkedin_job_captures c JOIN public.linkedin_jobs j ON j.id = c.job_id
                  WHERE c.captured_at >= %s AND c.captured_at < %s
                    AND j.applied_at IS NULL AND j.excluded_at IS NULL AND {VISIBLE_CAPTURES}
+                   AND NOT c.citizenship_pr_required
                  ORDER BY c.job_id, c.captured_at DESC, c.id DESC
                ) AS latest
                WHERE display_score >= %s ORDER BY display_score DESC, id DESC""",

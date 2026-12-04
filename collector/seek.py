@@ -11,6 +11,7 @@ SELECTORS = {
     "location": '[data-automation="job-detail-location"]',
     "description": '[data-automation="jobAdDetails"]',
     "posted_label": "time",
+    "salary_text": '[data-automation="job-detail-salary"]',
 }
 
 

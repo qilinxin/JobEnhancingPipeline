@@ -34,7 +34,7 @@ Build these checks:
 
 1. Title exclusions. Keep keywords in a table with a case-insensitive, whole-word regular expression for each. Apply them before a posting is opened, and use the same table in every later query, so a keyword added today also hides older captures.
 2. Company filter. Keep a company blacklist with an optional reason. A blocked company's captures are hidden and their score is treated as zero. Removing the company restores the earlier score.
-3. Mandatory eligibility. Detect explicit requirements for security clearance, citizenship or permanent residency in the description. A mandatory requirement forces the score to zero, and a database trigger enforces this so no later step can override it. A stated preference, or a general mention of work rights, is not a mandatory requirement.
+3. Mandatory eligibility. Detect explicit requirements for security clearance, citizenship or permanent residency in the description. A clearance requirement forces the score to zero, and the database enforces this so no later step can override it. A citizenship or permanent residency requirement sets a flag: the posting is scored as usual, the list shows the flag on its card, and no documents are generated for it. A stated preference, or a general mention of work rights, is not a mandatory requirement.
 4. Repeats on one board. Classify each capture as new, a repost or a duplicate, using the board's job ID and the posting text.
 5. Repeats across boards. Build a display identity from the normalised title, company, city and description. Show one capture per identity. Keep different cities, levels and roles separate, and prefer missing a duplicate over merging two real jobs.
 6. Status. Applied and excluded flags belong to the job, not the capture, so a role I have dealt with does not return when it appears again.
@@ -108,7 +108,7 @@ Then calculate the score:
 - Cap the score at 59 when core technical coverage is below 50%, and at 74 when it is below 75%. Core means technical requirements at level 3 or 4.
 - Multiply by a factor for how central {primary_stack} is to the role.
 
-Store the score, a readable breakdown and the full requirement ledger as JSON. Score batches in parallel, and skip postings that need clearance or citizenship the applicant cannot establish.
+Store the score, a readable breakdown and the full requirement ledger as JSON. Score batches in parallel, and skip postings that need clearance the applicant cannot establish.
 
 Keep scores stable. A model reads the same posting a little differently each time, so do not ask twice:
 - Store the model's assessment in the ledger with a hash of the prompt, the schema and the resume master.

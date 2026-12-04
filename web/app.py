@@ -20,7 +20,7 @@ from web.sample_jobs import SAMPLES, sample_job, sample_rows
 from web.library_view import render_shell, render_library, CSS as LIBRARY_CSS, SCRIPT as LIBRARY_SCRIPT
 from collector.job_boards import source_for_url
 from storage.blacklist import set_blacklisted
-from storage.metadata import posting_fields
+from storage.metadata import level_label, pay_label, posting_fields
 from storage.postgres import connect
 from storage.title_blacklist import TITLE_ALLOWED, set_title_keyword
 from scoring.requirements import CATEGORY_LABELS, LEVELS
@@ -269,7 +269,8 @@ def list_jobs(conn, selected_date, *, show_applied=False, show_excluded=False, k
                    SELECT DISTINCT ON (c.job_id)
                           c.id, title, company, location, city, posted_label, captured_at,
                           {DISPLAY_SCORE} AS display_score, delivery_reviewed_at, reviewed_delivery_model,
-                          key_technologies, j.canonical_url, j.applied_at, j.excluded_at
+                          key_technologies, salary_text, description, citizenship_pr_required,
+                          j.canonical_url, j.applied_at, j.excluded_at
                    FROM public.linkedin_job_captures c JOIN public.linkedin_jobs j ON j.id = c.job_id
                    WHERE {job_filter}
                      AND c.display_duplicate_of IS NULL
@@ -341,7 +342,9 @@ def job_detail(conn, capture_id):
     fields = [
         ("Company", company),
         ("City", row["city"]),
-        ("Salary", row["salary_text"]),
+        ("Level", level_label(row)),
+        ("Pay", pay_label(row)),
+        ("Pay as posted", row["salary_text"]),
         ("LinkedIn job ID", row["linkedin_job_id"]),
         ("Captured", local_time(row["captured_at"])),
     ]
@@ -361,6 +364,8 @@ def job_detail(conn, capture_id):
         clearance_note = "<p>Security clearance is required by this posting.</p>"
     else:
         clearance_note = ""
+        if row["citizenship_pr_required"]:
+            clearance_note = "<p>This posting requires Australian citizenship or permanent residency. It is scored like any other posting.</p>"
         details = details or "<p>No match details available yet.</p>"
     downloads = []
     for kind, label in DOCUMENTS.items():

@@ -32,8 +32,8 @@ Restore the dump with PostgreSQL tools and restore private applicant files befor
 ## Working agreement
 
 Generate documents for eligible, unapplied, non-excluded, distinct jobs meeting
-the requested displayed score (normally 75). Mandatory clearance and citizenship/
-PR restrictions use the existing screening rules. Select only verified master
+the requested displayed score (normally 75). Postings that require clearance score zero, and postings flagged as requiring
+citizenship or PR are scored but left out of document generation. Select only verified master
 bullets. Cover letters and short application statements explain what employer
 problems the applicant can solve, supported by evidence. Do not submit applications
 or change applied/excluded statuses as part of document generation.

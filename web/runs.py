@@ -31,7 +31,6 @@ SOURCE_LABELS = {"linkedin": "LinkedIn", "seek": "SEEK", "indeed": "Indeed"}
 LISTING = f"""CASE
     WHEN c.company_blacklisted THEN 'Hidden: company filter'
     WHEN c.clearance_required THEN 'Hidden: clearance required'
-    WHEN c.citizenship_pr_required THEN 'Hidden: citizenship or PR required'
     WHEN c.capture_kind = 'duplicate' OR c.display_duplicate_of IS NOT NULL THEN 'Hidden: duplicate posting'
     WHEN NOT ({TITLE_ALLOWED}) THEN 'Hidden: title filter'
     WHEN c.match_score IS NULL THEN 'Listed, not scored yet'

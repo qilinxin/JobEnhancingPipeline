@@ -14,7 +14,8 @@ RUNTIME_TABLES = ("linkedin_searches", "linkedin_collection_runs", "linkedin_job
                   "linkedin_job_captures", "linkedin_company_blacklist", "linkedin_title_blacklist")
 LEGACY_MIGRATIONS = ("add_title_blacklist.sql", "add_citizenship_screening.sql",
               "add_display_deduplication.sql", "add_match_breakdown.sql")
-MIGRATIONS = (*LEGACY_MIGRATIONS, "add_web_auth.sql", "add_web_visits.sql", "add_pipeline_runs.sql")
+MIGRATIONS = (*LEGACY_MIGRATIONS, "add_web_auth.sql", "add_web_visits.sql", "add_pipeline_runs.sql",
+              "add_citizenship_flag.sql")
 
 
 def migration_body(body):
