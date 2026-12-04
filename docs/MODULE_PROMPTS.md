@@ -112,9 +112,9 @@ Store the score, a readable breakdown and the full requirement ledger as JSON. S
 
 Keep scores stable. A model reads the same posting a little differently each time, so do not ask twice:
 - Store the model's assessment in the ledger with a hash of the prompt, the schema and the resume master.
-- Before calling the model, look for a scored posting with the same title and the same text. Treat two texts as the same when at least 95% of their three-word phrases match, which covers reposts and second listings that differ in spacing, bullets or a closing line.
-- When that assessment carries the current hash and all its quotes appear in this text, reuse it and make no call. Send several listings of one posting in the same run as one request.
-- When 80% to 95% of the phrases match, the employer may have reworded a requirement. Assess that listing on its own text, and give the model the similar listing's assessment without the entries this text cannot quote, together with the lines only this text contains. Within one run, assess such a listing after the one it resembles.
+- Before calling the model, look for a scored posting with the same title and the same text. Split each text into sentences and lines, and treat two texts as the same when at least 95% of the shorter text's sentences appear in the longer one. This covers reposts and second listings where only one carries a company introduction or a closing paragraph.
+- When that assessment carries the current hash and all its quotes appear in this text, reuse it and make no call. Send several listings of one posting in the same run as one request that carries the longest text.
+- When 80% to 95% of those sentences appear, the employer may have reworded a requirement. Assess that listing on its own text, and give the model the similar listing's assessment without the entries this text cannot quote, together with the lines only this text contains. Within one run, assess such a listing after the one it resembles.
 - When the hash differs, or on a rescore, send the earlier assessment with the posting and tell the model to change only what the new rules or master require. Offer a flag that assesses anew.
 
 Done means: unit tests cover the calculation, each rejection rule, the caps and the same-posting check, and a command can rescore one capture.

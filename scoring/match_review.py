@@ -34,7 +34,7 @@ REQUIREMENT_FIELDS = {"name": "string", "category": "string", "jd_quote": "strin
 SCHEMA = json.loads((Path(__file__).resolve().parents[1] / "prompts/schemas/resume_matching.json").read_text())
 
 PROMPT = stage_prompt("resume_matching")
-# Share of three-word phrases two listings with one title have in common.
+# Share of the shorter listing's sentences that the longer listing with the same title contains.
 SAME_POSTING = 0.95     # one posting: the listings share an assessment
 SIMILAR_POSTING = 0.8   # a reworded posting: assessed on its own text, starting from the other's assessment
 
@@ -49,23 +49,25 @@ def words(text):
 
 
 @lru_cache(maxsize=4096)
-def text_and_phrases(description):
-    terms = words(description)
-    return normalized(description), frozenset(" ".join(terms[index:index + 3]) for index in range(len(terms) - 2))
+def text_and_sentences(description):
+    """A description's normalized text and its distinct sentences and lines."""
+    parts = re.split(r"[\n\r]+|(?<=[.!?])\s+", description)
+    return normalized(description), frozenset(" ".join(words(part)) for part in parts) - {""}
 
 
 def overlap(first, second):
-    """How much of their text two listings share, from 0 to 1. Listings with different titles share nothing."""
+    """Share of the shorter listing's sentences that the longer one also has. Listings with different titles share nothing."""
     if normalized(first["title"] or "") != normalized(second["title"] or ""):
         return 0.0
-    (text, phrases), (other_text, other_phrases) = text_and_phrases(first["description"]), text_and_phrases(second["description"])
+    (text, sentences), (other_text, other_sentences) = sorted(
+        (text_and_sentences(first["description"]), text_and_sentences(second["description"])), key=lambda item: len(item[1]))
     if text == other_text:
         return 1.0
-    return len(phrases & other_phrases) / len(phrases | other_phrases) if phrases and other_phrases else 0.0
+    return len(sentences & other_sentences) / len(sentences) if sentences else 0.0
 
 
 def same_posting(first, second):
-    """Listings of one posting share a title and differ in little more than spacing, bullets or a closing line."""
+    """Listings of one posting share a title, and the longer one holds the shorter one's sentences plus text of its own."""
     return overlap(first, second) >= SAME_POSTING
 
 
@@ -204,6 +206,9 @@ def score_run(run_id, *, rescore=False, capture_id=None, missing_breakdown=False
                     waiting.append((row, similar))
                 else:
                     postings.append([(row, earlier)])
+            # The fullest listing of a posting is the one assessed, so the others can quote from its assessment.
+            for listings in postings:
+                listings.sort(key=lambda listing: -len(text_and_sentences(listing[0]["description"])[1]))
             conn.commit()
             if saved:
                 print(f"Resume matching for run {run_id}: {saved}/{len(captures)} use an assessment recorded earlier.", flush=True)
