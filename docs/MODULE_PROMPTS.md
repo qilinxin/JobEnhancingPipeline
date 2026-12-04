@@ -112,8 +112,9 @@ Store the score, a readable breakdown and the full requirement ledger as JSON. S
 
 Keep scores stable. A model reads the same posting a little differently each time, so do not ask twice:
 - Store the model's assessment in the ledger with a hash of the prompt, the schema and the resume master.
-- Before calling the model, look for a scored posting with the same title and the same text. Treat two texts as the same when at least 80% of their three-word phrases match, which covers reposts and second listings that differ in boilerplate or bullets.
+- Before calling the model, look for a scored posting with the same title and the same text. Treat two texts as the same when at least 95% of their three-word phrases match, which covers reposts and second listings that differ in spacing, bullets or a closing line.
 - When that assessment carries the current hash and all its quotes appear in this text, reuse it and make no call. Send several listings of one posting in the same run as one request.
+- When 80% to 95% of the phrases match, the employer may have reworded a requirement. Assess that listing on its own text, and give the model the similar listing's assessment without the entries this text cannot quote, together with the lines only this text contains. Within one run, assess such a listing after the one it resembles.
 - When the hash differs, or on a rescore, send the earlier assessment with the posting and tell the model to change only what the new rules or master require. Offer a flag that assesses anew.
 
 Done means: unit tests cover the calculation, each rejection rule, the caps and the same-posting check, and a command can rescore one capture.
@@ -149,7 +150,7 @@ A stated minimum such as "5+ years of experience with X" is a separate experienc
 
 Classify {primary_stack} as core when the job title names it, when it is central to the role, or when the job description lists it among the languages or stacks it accepts, however many other choices are listed and even if the posting words it as preferred or an advantage. Classify it as peripheral when the posting names it but a different backend stack is the one the role is built on, and as absent otherwise.
 
-A job may carry previous_assessment, the requirements and levels recorded earlier for the same posting text. Start from it, keep every entry that is still correct, and add only what it missed.
+A job may carry previous_assessment, the requirements and levels recorded earlier for this posting text or for a nearly identical listing. Start from it, keep every entry that is still correct, and add only what it missed. When it carries new_lines, read each of those lines, add the requirements they state and change the entries they affect.
 
 In details, write two short paragraphs labelled "Resume evidence:" and "Gaps and requirements to verify:". List mandatory eligibility conditions separately. Never infer work rights, clearance or citizenship. Say "not evidenced in the current master" instead of saying the applicant lacks a skill.
 

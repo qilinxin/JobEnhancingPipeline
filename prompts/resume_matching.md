@@ -130,9 +130,15 @@ evidence. Award level 4 only when the quoted evidence establishes both the
 technology and the minimum duration. Explain what duration evidence is missing.
 
 A job may carry previous_assessment: the requirements and levels recorded
-earlier for the same posting text. Start from it. Keep each requirement with its
-name, category, quote and levels unless the JD, the current master or the rules
-here show it is wrong, and add only requirements it missed. Do not rebuild the
-list from scratch, and do not reword or re-level entries that are still correct.
+earlier for this posting text, or for another listing of the posting whose text
+is nearly the same. Start from it. Keep each requirement with its name,
+category, quote and levels unless the JD, the current master or the rules here
+show it is wrong, and add only requirements it missed. Do not rebuild the list
+from scratch, and do not reword or re-level entries that are still correct.
+When previous_assessment carries new_lines, the earlier text did not contain
+those lines of this JD, and the entries this JD cannot quote have been removed.
+Read each of those lines, add the requirements they state and change the entries
+they affect. A line that changes a level word, a number of years or a named
+technology changes the requirement. Every jd_quote must come from this JD.
 
 A named primary stack followed by "or comparable languages/frameworks" is a substitution, not direct evidence of the primary stack. Classify Java as peripheral when it supplies that comparable path without being named. Explicit choices such as Java OR Python are core. Preserve the primary stack in the explanation. Missing named core technologies must have evidence_level 0; adjacent technologies and generic delivery experience cannot earn credit for them. Do not split generic delivery, collaboration and problem solving into repeated overlapping requirements.

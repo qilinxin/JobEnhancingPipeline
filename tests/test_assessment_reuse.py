@@ -1,9 +1,11 @@
 """Check that one posting text keeps one assessment across listings and rescoring."""
 import unittest
 
-from scoring.match_review import REQUIREMENT_FIELDS, earlier_assessment, recorded, same_posting
+from scoring.match_review import REQUIREMENT_FIELDS, SIMILAR_POSTING, earlier_assessment, overlap, recorded, same_posting, starting_point
 
-BODY = " ".join(f"Requirement {number}: build and support service number {number} for lending customers." for number in range(40))
+BODY = "\n".join(f"Requirement {number}: build and support service number {number} for lending customers." for number in range(40))
+REWORDED = BODY.replace("Requirement 7: build and support", "Requirement 7: lead the design of").replace(
+    "service number 30 for lending customers.", "service number 30 for lending customers, with expert Kafka.")
 
 
 def capture(identifier, description=BODY, title="Software Engineer", **ledger):
@@ -24,6 +26,10 @@ class SamePostingTests(unittest.TestCase):
         self.assertFalse(same_posting(capture(1), capture(2, other)))
         self.assertFalse(same_posting(capture(1), capture(2, "")))
 
+    def test_a_reworded_requirement_makes_a_similar_posting_not_the_same_one(self):
+        self.assertFalse(same_posting(capture(1), capture(2, REWORDED)))
+        self.assertGreaterEqual(overlap(capture(1), capture(2, REWORDED)), SIMILAR_POSTING)
+
 
 class EarlierAssessmentTests(unittest.TestCase):
     def test_recorded_assessment_holds_what_the_model_returned(self):
@@ -39,6 +45,21 @@ class EarlierAssessmentTests(unittest.TestCase):
         self.assertEqual(earlier_assessment(row, scored[:2], "now")["capture"], 5)
         self.assertEqual(earlier_assessment(row, scored[:1], "now")["capture"], 9)
         self.assertIsNone(earlier_assessment(row, [capture(9, title="Data Engineer")], "now"))
+
+    def test_the_same_posting_comes_before_a_similar_one(self):
+        scored = [capture(9, REWORDED, basis="now"), capture(3, basis="old")]
+        self.assertEqual([earlier_assessment(capture(5), scored, "now")[key] for key in ("capture", "same")], [3, True])
+        self.assertEqual([earlier_assessment(capture(5), scored[:1], "now")[key] for key in ("capture", "same")], [9, False])
+
+    def test_a_similar_assessment_keeps_what_this_text_can_quote_and_names_the_new_lines(self):
+        earlier = earlier_assessment(capture(5, REWORDED), [capture(9)], "now")
+        earlier["requirements"].append(dict(earlier["requirements"][0], name="Design", jd_quote="Requirement 7: build and support"))
+        point = starting_point(earlier, capture(5, REWORDED))
+        self.assertEqual([item["name"] for item in point["requirements"]], ["Java"])
+        self.assertEqual(point["new_lines"], [
+            "Requirement 7: lead the design of service number 7 for lending customers.",
+            "Requirement 30: build and support service number 30 for lending customers, with expert Kafka."])
+        self.assertNotIn("new_lines", starting_point(earlier_assessment(capture(5), [capture(9)], "now"), capture(5)))
 
 
 if __name__ == "__main__":

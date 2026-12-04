@@ -229,9 +229,12 @@ validates quotes and calculates category-normalized points. Missing evidence mea
 that the current master needs confirmation, not that the applicant lacks experience.
 The current master remains the sole source of candidate claims.
 
-One posting text keeps one assessment. Listings that share a title and differ
-only in boilerplate, bullets or spacing are scored from the same requirement
-list, so a repost or a second listing cannot drift from the first. An assessment
+One posting text keeps one assessment. Listings that share a title and at least
+95% of their three-word phrases are scored from the same requirement list, so a
+repost or a second listing cannot drift from the first. A listing that shares
+80% to 95% may have reworded a requirement, so it is assessed on its own text:
+the model receives the similar listing's assessment, without the entries this
+text cannot quote, and the lines that only this text contains. An assessment
 stands for as long as the prompt, the schema and the master it was made from.
 When one of them changes, the next score run sends the posting to the model with
 its previous assessment, and the model revises only what the change affects.

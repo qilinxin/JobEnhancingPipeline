@@ -34,7 +34,9 @@ REQUIREMENT_FIELDS = {"name": "string", "category": "string", "jd_quote": "strin
 SCHEMA = json.loads((Path(__file__).resolve().parents[1] / "prompts/schemas/resume_matching.json").read_text())
 
 PROMPT = stage_prompt("resume_matching")
-SAME_POSTING = 0.8
+# Share of three-word phrases two listings with one title have in common.
+SAME_POSTING = 0.95     # one posting: the listings share an assessment
+SIMILAR_POSTING = 0.8   # a reworded posting: assessed on its own text, starting from the other's assessment
 
 
 def java_alignment(title, role):
@@ -42,21 +44,29 @@ def java_alignment(title, role):
     return "core" if re.search(r"(?<![A-Za-z])java(?![A-Za-z])", title or "", re.I) else role
 
 
+def words(text):
+    return re.findall(r"[a-z0-9]+", normalized(text))
+
+
 @lru_cache(maxsize=4096)
 def text_and_phrases(description):
-    text = normalized(description)
-    words = re.findall(r"[a-z0-9]+", text)
-    return text, frozenset(" ".join(words[index:index + 3]) for index in range(len(words) - 2))
+    terms = words(description)
+    return normalized(description), frozenset(" ".join(terms[index:index + 3]) for index in range(len(terms) - 2))
+
+
+def overlap(first, second):
+    """How much of their text two listings share, from 0 to 1. Listings with different titles share nothing."""
+    if normalized(first["title"] or "") != normalized(second["title"] or ""):
+        return 0.0
+    (text, phrases), (other_text, other_phrases) = text_and_phrases(first["description"]), text_and_phrases(second["description"])
+    if text == other_text:
+        return 1.0
+    return len(phrases & other_phrases) / len(phrases | other_phrases) if phrases and other_phrases else 0.0
 
 
 def same_posting(first, second):
-    """Listings of one posting share a title and differ only in boilerplate, bullets or spacing."""
-    if normalized(first["title"] or "") != normalized(second["title"] or ""):
-        return False
-    (text, phrases), (other_text, other_phrases) = text_and_phrases(first["description"]), text_and_phrases(second["description"])
-    if text == other_text:
-        return True
-    return bool(phrases and other_phrases) and len(phrases & other_phrases) / len(phrases | other_phrases) >= SAME_POSTING
+    """Listings of one posting share a title and differ in little more than spacing, bullets or a closing line."""
+    return overlap(first, second) >= SAME_POSTING
 
 
 def recorded(capture):
@@ -68,10 +78,29 @@ def recorded(capture):
 
 
 def earlier_assessment(row, scored, basis):
-    """Prefer an assessment made with the current rules and master, then this capture's own, then the latest."""
-    matches = [capture for capture in scored if same_posting(row, capture)]
-    matches.sort(key=lambda capture: (capture["match_breakdown"].get("basis") != basis, capture["id"] != row["id"]))
-    return recorded(matches[0]) if matches else None
+    """The assessment to start from, with whether it was made for the same posting.
+
+    Prefer the same posting to a similar one, then the current rules and master, then this capture's own, then the latest.
+    """
+    matches = [(overlap(row, capture), capture) for capture in scored]
+    matches = [match for match in matches if match[0] >= SIMILAR_POSTING]
+    if not matches:
+        return None
+    share, capture = min(matches, key=lambda match: (
+        match[0] < SAME_POSTING, match[1]["match_breakdown"].get("basis") != basis, match[1]["id"] != row["id"]))
+    return dict(recorded(capture), same=share >= SAME_POSTING, text=capture["description"])
+
+
+def starting_point(earlier, row):
+    """What an earlier assessment says about this text: the entries it can still quote, and the lines that are new."""
+    text = normalized(row["description"])
+    known = f" {' '.join(words(earlier['text']))} "
+    lines = [line.strip() for line in row["description"].splitlines()]
+    point = {"java_role": earlier["java_role"],
+             "requirements": [item for item in earlier["requirements"] if normalized(item["jd_quote"]) in text]}
+    if new_lines := [line for line in lines if words(line) and f" {' '.join(words(line))} " not in known]:
+        point["new_lines"] = new_lines
+    return point
 
 
 def score_run(run_id, *, rescore=False, capture_id=None, missing_breakdown=False, capture_day=None, fresh=False):
@@ -159,15 +188,20 @@ def score_run(run_id, *, rescore=False, capture_id=None, missing_breakdown=False
 
             # The same posting text keeps its assessment. Only new text, or text assessed under
             # other rules or another master, goes to the model, and one request covers every listing of it.
-            postings = []
+            # A reworded listing is assessed on its own text, starting from the similar listing's assessment.
+            postings, waiting = [], []
             for row in captures:
                 earlier = earlier_assessment(row, scored, basis)
-                if earlier and earlier["basis"] == basis and save(
+                if earlier and earlier["same"] and earlier["basis"] == basis and save(
                         row, earlier, shared_with=earlier["capture"] if earlier["capture"] != row["id"] else None, review=False):
                     continue
                 listings = next((listings for listings in postings if same_posting(listings[0][0], row)), None)
+                similar = None if earlier or listings else next(
+                    (listings[0][0]["id"] for listings in postings if overlap(listings[0][0], row) >= SIMILAR_POSTING), None)
                 if listings:
                     listings.append((row, earlier))
+                elif similar:
+                    waiting.append((row, similar))
                 else:
                     postings.append([(row, earlier)])
             conn.commit()
@@ -181,11 +215,11 @@ def score_run(run_id, *, rescore=False, capture_id=None, missing_breakdown=False
                     jobs.append({"id": row["id"], "title": row["title"], "company": posting_fields(row)[0],
                                  "description": row["description"]})
                     if earlier:
-                        jobs[-1]["previous_assessment"] = {
-                            "java_role": earlier["java_role"], "requirements": earlier["requirements"]}
+                        jobs[-1]["previous_assessment"] = starting_point(earlier, row)
                 payload = json.dumps({"resume": resume, "jobs": jobs}, ensure_ascii=False)
                 return model_json(PROMPT + "\n" + payload, SCHEMA, task="scoring")["matches"]
 
+            assessed = {}
             while postings:
                 apart = []
                 groups = list(batched(postings, 4))
@@ -197,13 +231,15 @@ def score_run(run_id, *, rescore=False, capture_id=None, missing_breakdown=False
                             result = results.get(first["id"])
                             if result is None or not save(first, result):
                                 continue
+                            assessed[first["id"]] = dict(result, capture=first["id"], basis=basis, text=first["description"])
                             for row, _ in listings[1:]:
                                 if not save(row, result, shared_with=first["id"], review=False):
                                     # Its text lacks one of the quotes: assess it alone, starting from this result.
-                                    apart.append([(row, dict(result, capture=first["id"], basis=basis))])
+                                    apart.append([(row, assessed[first["id"]])])
                         conn.commit()
                         print(f"Resume matching for run {run_id}: {saved}/{len(captures)} saved.", flush=True)
-                postings = apart
+                # Reworded listings wait for the posting they resemble, then start from its result.
+                postings, waiting = apart + [[(row, assessed.get(similar))] for row, similar in waiting], []
             return int(saved != len(captures))
     except (Error, OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as exc:
         print(f"Resume matching stopped for run {run_id}: {exc}", file=sys.stderr)
