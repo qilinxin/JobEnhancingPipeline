@@ -1,5 +1,6 @@
 """Render the live Job Library using the approved preview layout."""
 import re
+from collections import Counter
 from html import escape, unescape
 from pathlib import Path
 from urllib.parse import urlencode
@@ -83,6 +84,7 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
         date_options.append(f'<option value="{url}"{ " selected" if capture_day == day else ""}>{capture_day:%d %B %Y} · {entry["total"]} jobs</option>')
     strong = sum(r['display_score'] is not None and r['display_score'] >= 75 for r in rows)
     ready = 0
+    sources = Counter()
     cards = []
     for row in rows:
         company, location, _ = posting_fields(row)
@@ -94,6 +96,7 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
             initials = company
         url = row.get('canonical_url', '')
         source = 'Sample' if demo else 'Indeed' if url.startswith('urn:manual:indeed:') else source_for_url(url) or 'LinkedIn'
+        sources[source] += 1
         score = row['display_score']
         score_number = float(score) if score is not None else -1
         score_text = f'{score_number:.2f}'.rstrip('0').rstrip('.') if score is not None else '—'
@@ -144,9 +147,18 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
     clear = f'<a class="clearsearch" href="{safe(list_url)}">Clear search for “{safe(keyword)}”</a>' if keyword else ''
     empty = '<p class="empty">No jobs match this view. Choose another capture date or search across all dates.</p>' if not rows else ''
     date_label = 'Illustrative dataset' if demo else 'Across all capture dates' if keyword else day.strftime('%A, %d %B %Y')
-    body = f'''<div class="heading"><div><div class="overline">Your opportunity workspace</div><h1>{heading}</h1><p class="subtitle">Review matches, prepare documents and track your applications.</p></div><div class="datebadge">{icon('calendar')}<span>{date_label}</span></div></div>
+    # One line under the title says what the view holds; counts that are zero are left out.
+    counts = [(len(rows), 'roles', ''), (strong, '75+ matches', ' feature'), (ready, 'document sets', '')]
+    counts += [(count, label, '') for count, label in (
+        (sum(row['display_score'] is None for row in rows), 'not scored'),
+        (sum(bool(row.get('citizenship_pr_required')) for row in rows), 'citizenship or PR'),
+    ) if count]
+    stats = ''.join(f'<div class="stat{kind}"><strong>{count}</strong><span>{label}</span></div>' for count, label, kind in counts)
+    if len(sources) > 1:
+        stats += '<div class="stat"><span>' + ' · '.join(f'{safe(name)} {count}' for name, count in sources.most_common()) + '</span></div>'
+    subtitle = '<p class="subtitle">Explore five original roles and open each card for its scoring breakdown.</p>' if demo else ''
+    body = f'''<div class="heading summary"><div class="headline"><h1>{heading}</h1><span class="daylabel">{date_label}</span></div><div class="stats">{stats}</div></div>{subtitle}
 <div class="mobilehistory"><label for="captureDate" class="searchlabel">Capture date</label><select id="captureDate">{''.join(date_options)}</select></div>
-<div class="stats"><div class="stat"><strong>{len(rows)}</strong><span>roles in this view</span></div><div class="stat feature"><strong>{strong}</strong><span>75+ matches</span></div><div class="stat"><strong>{ready}</strong><span>document sets ready</span></div></div>
 <div class="toolbar"><form class="job-search" method="get" action="/" role="search"><label class="search"><span class="searchlabel">Search all capture dates</span>{icon('search')}<input name="q" type="search" maxlength="200" value="{safe(keyword)}" placeholder="Search all dates: title, company or technology…"></label><button class="searchbutton">Search</button></form><select id="source" class="select" aria-label="Filter source"><option value="all">All sources</option><option>SEEK</option><option>LinkedIn</option><option>Indeed</option></select><select id="minimum" class="select" aria-label="Minimum match score"><option value="-1">Any score</option><option value="75">75+ matches</option><option value="85">85+ matches</option></select><div class="viewtoggle" aria-label="List density"><button id="comfortable" aria-label="Comfortable layout" aria-pressed="true">{icon('grid')}</button><button id="compact" aria-label="Compact layout" aria-pressed="false">{icon('list')}</button></div></div>{clear}
 <nav class="tabsbar" aria-label="Job status">{navigation[0]}<button class="tab" id="shortlist" aria-pressed="false">75+ matches <small>{strong}</small></button>{''.join(navigation[1:])}<span class="sort">Sorted by <strong>best match ↓</strong></span></nav>
 <div class="listmeta"><strong id="showing">{len(rows)} opportunities</strong><span class="local-filter-note">Source and score filters apply to this view</span></div><section class="list" aria-label="Job list">{''.join(cards)}{empty}<p class="empty" id="filteredEmpty" hidden>No jobs match these filters. Try another source or match score.</p></section><footer class="footer"><span class="hint">{date_label}</span><button class="reset" id="resetFilters">Reset filters</button></footer>'''
@@ -154,8 +166,6 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
         body = (body.replace('action="/" role="search"', 'action="/sample" role="search"')
                 .replace('Search all dates: title, company or technology…', 'Search sample roles…')
                 .replace('Search all capture dates', 'Search sample roles')
-                .replace('Review matches, prepare documents and track your applications.',
-                         'Explore five original roles and open each card for its scoring breakdown.')
                 .replace('<option>SEEK</option><option>LinkedIn</option><option>Indeed</option>', '<option>Sample</option>')
                 .replace('Documents not generated', 'Illustrative role'))
     history = ''.join(links) if history_override is None else history_override

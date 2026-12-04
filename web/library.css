@@ -373,3 +373,19 @@ progress.scoreline{appearance:none;display:block;width:100%;height:3px;border:0;
 .run-error{border:1px solid #eccfc8;background:#fbefec;color:#7c2f1f;border-radius:10px;padding:14px 18px;margin:0 0 20px;line-height:1.6}
 .detail .stats{margin-top:20px}
 @media(max-width:720px){.run-stats .stat{flex:1 1 28%}}
+.heading.summary{align-items:flex-end;flex-wrap:wrap;gap:10px 28px;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.summary+.subtitle{margin:-8px 0 18px}
+.headline{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px}
+.headline h1{margin:0;font-size:28px}
+.daylabel{color:#6b7c72;font-size:14px}
+.summary .stats{flex-wrap:wrap;gap:4px 22px;margin:0;padding:0;border:0}
+.summary .stat{gap:6px}
+.summary .stat strong{font-size:20px;letter-spacing:-.4px}
+.summary .stat span{font-size:13px}
+.summary .stat+.stat{padding-left:0;border-left:0}
+@media(max-width:720px){.headline h1{font-size:23px}
+.daylabel{font-size:12px}
+.summary .stats .stat{display:flex;flex:none}
+.summary .stat strong{font-size:16px}
+.summary .stat span{display:inline;margin:0;font-size:11px}
+.summary .stats{gap:3px 14px}}
