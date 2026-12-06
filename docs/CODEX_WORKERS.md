@@ -44,7 +44,7 @@ Worker/browser services use Compose's `pipeline` profile. `services up` starts o
 
 ## Scheduling and cloud boundary
 
-The Compose scheduler starts with `./start_container.sh worker up`. It runs the same worker at 08:30 and 15:30 Australia/Sydney, including daylight saving changes. It records each attempted slot in the private run mount to prevent duplicate dispatch after a restart. Missed slots are skipped. Check progress with `docker compose --profile pipeline logs scheduler`. Keep Docker running for scheduled execution.
+The Compose scheduler starts with `./start_container.sh worker up`. It runs the same worker at 07:00 and 13:30 Australia/Sydney, including daylight saving changes. It records each attempted slot in the private run mount to prevent duplicate dispatch after a restart. Missed slots are skipped. Check progress with `docker compose --profile pipeline logs scheduler`. Keep Docker running for scheduled execution.
 
 Official references: [CLI non-interactive execution](https://learn.chatgpt.com/docs/non-interactive-mode), [headless authentication and auth-cache copying](https://learn.chatgpt.com/docs/auth), [Playwright Docker runtime](https://playwright.dev/python/docs/docker), [LinkedIn guest search](https://www.linkedin.com/help/linkedin/answer/a529131).
 

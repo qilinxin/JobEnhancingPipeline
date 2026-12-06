@@ -38,7 +38,7 @@ bullets. Cover letters and short application statements explain what employer
 problems the applicant can solve, supported by evidence. Do not submit applications
 or change applied/excluded statuses as part of document generation.
 
-Scheduling runs in Compose at 08:30 and 15:30 Australia/Sydney. The
+Scheduling runs in Compose at 07:00 and 13:30 Australia/Sydney. The
 repository supplies the daily prompt and executable stages, not schedule state,
 browser authentication, Codex credentials or database passwords. Renaming the
 local directory requires external launchers to use its new absolute path.

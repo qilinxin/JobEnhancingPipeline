@@ -76,7 +76,7 @@ See [Job Library access](docs/WEB_ACCESS.md) for William sign-in, guest access a
 
 Run `./start_container.sh worker up` for the containerized database, web and browser stack, then `./start_container.sh` to run the pipeline in a worker. Open [Job Library](http://127.0.0.1:8768) and the [browser login UI](http://localhost:7900/vnc.html). Private applicant files and runtime credentials remain outside images and Git.
 
-See [the worker runbook](docs/CODEX_WORKERS.md) for setup, authentication, self-tests, source limitations and resuming batches. See [containers and cloud deployment](docs/CONTAINERS_AND_CLOUD.md) for backup/restore and AWS work. The Compose scheduler runs at 08:30 and 15:30 Australia/Sydney. `./start_job.sh` runs the same pipeline on the host.
+See [the worker runbook](docs/CODEX_WORKERS.md) for setup, authentication, self-tests, source limitations and resuming batches. See [containers and cloud deployment](docs/CONTAINERS_AND_CLOUD.md) for backup/restore and AWS work. The Compose scheduler runs at 07:00 and 13:30 Australia/Sydney. `./start_job.sh` runs the same pipeline on the host.
 
 ## Optional host development setup
 

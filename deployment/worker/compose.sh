@@ -26,7 +26,7 @@ case "${1:-help}" in
   help|--help|-h)
     printf '%s\n' 'Usage: ./start_container.sh worker {setup [--from-host]|build|up|down|status|save-searches|login|check|selftest [--model] [--documents]|run [pipeline arguments]|resume --run-id ID --date YYYY-MM-DD}' \
       'Browser login UI: http://localhost:7900/vnc.html' \
-      'Run without --limit-per-source for a complete collection. Scheduler runs daily at 08:30 and 15:30 Australia/Sydney.'
+      'Run without --limit-per-source for a complete collection. Scheduler runs daily at 07:00 and 13:30 Australia/Sydney.'
     ;;
   *) printf '%s\n' 'Unknown worker action. Use ./start_container.sh worker help.' >&2; exit 1 ;;
 esac
