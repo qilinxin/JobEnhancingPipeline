@@ -162,6 +162,17 @@ The public demo runs the web image on ECS Fargate in `ap-southeast-2`. Stack nam
 
 The service starts the new task before stopping the old one, and its deployment circuit breaker rolls back a task that fails health checks. To roll back by hand, update the web stack with the previous image tag.
 
+## Serve the demo on a custom domain
+
+The `job-enhancing-https` stack (`deployment/aws/https.yaml`) takes two optional parameters. Leave both empty to serve only the CloudFront address.
+
+1. Request an ACM certificate for the domain in `us-east-1`, the region CloudFront reads certificates from, and validate it.
+2. Update the `job-enhancing-https` stack with `DomainName` and `CertificateArn`. The distribution gains the alias and serves that certificate with SNI and TLS 1.2 or later.
+3. Point the domain's DNS record at the distribution's CloudFront address.
+4. Update the `job-enhancing-web` stack so its `PublicOrigin` parameter equals the `PublicOrigin` output of the HTTPS stack, which lists both addresses separated by a comma.
+
+Step 4 is required. The web service rejects sign-in and other form requests whose `Origin` header is not listed, so a domain missing from `PublicOrigin` shows pages but answers sign-in with "The browser blocked this sign-in request."
+
 ## Refresh the AWS job data from the host database
 
 The `job-enhancing-sync` task replaces the six job data tables in the cloud database with the host's current contents. Accounts, sessions, visitor statistics and the migration ledger stay as they are. Generated resumes and cover letters are files on the host and are not copied.

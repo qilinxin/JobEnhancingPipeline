@@ -11,6 +11,16 @@ Parameters:
     Type: AWS::EC2::SecurityGroup::Id
   CloudFrontPrefixList:
     Type: String
+  DomainName:
+    Type: String
+    Default: ''
+    Description: Custom domain served by the distribution. Leave empty to use only the CloudFront address.
+  CertificateArn:
+    Type: String
+    Default: ''
+    Description: ACM certificate in us-east-1 that covers DomainName. Required when DomainName is set.
+Conditions:
+  HasDomain: !Not [!Equals [!Ref DomainName, '']]
 Resources:
   LoadBalancerSecurityGroup:
     Type: AWS::EC2::SecurityGroup
@@ -70,8 +80,13 @@ Resources:
       DistributionConfig:
         Enabled: true
         HttpVersion: http2
-        ViewerCertificate:
-          CloudFrontDefaultCertificate: true
+        Aliases: !If [HasDomain, [!Ref DomainName], !Ref AWS::NoValue]
+        ViewerCertificate: !If
+          - HasDomain
+          - AcmCertificateArn: !Ref CertificateArn
+            SslSupportMethod: sni-only
+            MinimumProtocolVersion: TLSv1.2_2021
+          - CloudFrontDefaultCertificate: true
         Origins:
           - Id: job-library
             DomainName: !GetAtt LoadBalancer.DNSName
@@ -85,6 +100,10 @@ Resources:
           OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
 Outputs:
   PublicOrigin:
-    Value: !Sub 'https://${Distribution.DomainName}'
+    Description: Comma-separated origins for the web stack's PublicOrigin parameter.
+    Value: !If
+      - HasDomain
+      - !Sub 'https://${Distribution.DomainName},https://${DomainName}'
+      - !Sub 'https://${Distribution.DomainName}'
   TargetGroup:
     Value: !Ref WebTarget
