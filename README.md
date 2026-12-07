@@ -263,9 +263,10 @@ recorded assessment and makes no model call.
 
 ## Local database selection
 
-An explicitly verified host migration now selects the container database through
-ignored `local/database.json` on this machine. Newly started project entry points
-use it unless their database environment is explicitly overridden. The original
-host database and private migration reports remain available for recovery.
+Ignored `local/database.json` selects the host database `resume_db` on
+127.0.0.1:5432 on this machine, which matches the built-in defaults. Project entry
+points use it unless their database environment is explicitly overridden. The
+Compose database is a separate, optional stack. Dumps taken before each migration
+step are kept in ignored `local/backups/`.
 See [the migration runbook](docs/CONTAINERS_AND_CLOUD.md) and
 [Codex worker integration options](docs/CODEX_WORKERS.md).

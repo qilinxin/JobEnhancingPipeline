@@ -72,13 +72,19 @@ The container database is separate from the current host database. Browser,
 Codex workers, document rendering and schedules remain on the host. See
 `docs/CONTAINERS_AND_CLOUD.md` for private inputs, backups, restore and AWS work.
 
-## Container database selected locally
+## Host database is the primary
 
-A verified host snapshot is now restored into Compose. Ignored `local/database.json`
-selects 127.0.0.1:55432/resume_db as the default for newly started host services
-and workers. Explicit environment settings override the profile. The original
-host database and private migration archives/reports are retained for recovery;
-new work must use the container primary. Full applicant files remain on disk.
+The host PostgreSQL database `resume_db` on 127.0.0.1:5432 is the primary. Ignored
+`local/database.json` selects it for host services, workers and the scheduler, and
+it matches the built-in defaults. Explicit environment settings override the profile.
+The Compose database on 127.0.0.1:55432 is a separate, optional stack and is not the
+default; Docker does not need to run for the pipeline.
+
+The data was moved into Compose on 23 November 2026 and returned to the host on
+26 November 2026 as `resume_return_20261126090217`. On 8 December 2026 that database
+was renamed to `resume_db`, replacing the stale pre-migration copy of the same name.
+Dumps taken before each step are in ignored `local/backups/`. Full applicant files
+remain on disk.
 CLI/API worker options are documented in `docs/CODEX_WORKERS.md`; the worker
 container itself has not been implemented or authenticated.
 

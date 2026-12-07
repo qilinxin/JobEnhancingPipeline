@@ -24,8 +24,9 @@ Open http://127.0.0.1:8768. The database is reachable only on the host loopback 
 Override ports with `CONTAINER_WEB_PORT` and `CONTAINER_DB_PORT` when necessary.
 `down` preserves the named database volume. Do not remove the volume to upgrade.
 A fresh container database starts empty; no existing host data is migrated
-implicitly. On this machine, an explicitly verified host migration has now
-selected the container database using ignored `local/database.json`. Document downloads become available after importing captures whose
+implicitly. On this machine the data has since been returned to the host: ignored
+`local/database.json` selects the host database `resume_db` on 127.0.0.1:5432, and the
+container database is not the default. Document downloads become available after importing captures whose
 IDs correspond to files in `local/generated_documents/`.
 
 ## Components and local dependencies
@@ -181,7 +182,7 @@ The `job-enhancing-sync` task replaces the six job data tables in the cloud data
 2. Dump the job data tables only, and upload the archive as `sync.dump` to the `ArchiveBucket` of the `job-enhancing-import` stack. The bucket deletes it after two days.
 
    ```sh
-   pg_dump -h 127.0.0.1 -U resume_user -d <host database> -Fc --data-only --no-owner --no-privileges \
+   pg_dump -h 127.0.0.1 -U resume_user -d resume_db -Fc --data-only --no-owner --no-privileges \
      -t linkedin_searches -t linkedin_collection_runs -t linkedin_jobs -t linkedin_job_captures \
      -t linkedin_company_blacklist -t linkedin_title_blacklist -f sync.dump
    ```
@@ -229,10 +230,14 @@ Docker containers have explicit service settings and do not mount this profile.
 Host workers and newly started native web processes use it automatically. Restart
 older native processes after cutover. The collector launcher checks the effective
 profile port and does not try to start host PostgreSQL to repair a stopped
-container database. Start Docker/Compose before running the pipeline.
+container database. When the profile selects the container database, start
+Docker/Compose before running the pipeline.
 
-The original host database is retained for recovery. Treat it as a frozen backup,
-not a second writable source. To roll back immediately, stop writers and remove
-the local profile, then restart native processes; after new container writes,
-export/restore those newer results before changing the primary connection.
+This machine has since returned to the host database. The profile selects
+`resume_db` on 127.0.0.1:5432, which holds the data restored from the container on
+26 November 2026 and everything written since. The pre-migration copy of
+`resume_db` was dropped on 8 December 2026 after a dump to ignored `local/backups/`;
+restore that dump into a separately named database if it is ever needed. To move
+to the container again, stop writers, export the host database and restore it into
+Compose before changing the profile.
 See `docs/CODEX_WORKERS.md` for future container CLI/API integration choices.
