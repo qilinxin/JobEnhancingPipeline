@@ -14,7 +14,7 @@ A personal job-search pipeline. It reads job postings, scores each one against a
 
 - **Every point traces to text.** The model never returns a total score. A result is rejected when a quote is missing from the job description or the resume master. See [auditable match requirements](#auditable-match-requirements).
 - **No invented experience.** Documents select and lightly tailor bullets from a confirmed resume master.
-- **Eligibility comes first.** A posting that requires security clearance scores zero. A posting that requires citizenship or permanent residency keeps its score and carries a flag in the Job Library, and no documents are generated for it.
+- **Eligibility comes first.** A posting that requires security clearance scores zero. A posting that requires citizenship, permanent residency or permanent work rights keeps its score and carries a flag in the Job Library, and no documents are generated for it.
 - **A person submits.** The pipeline ends at document generation. It does not fill in or submit application forms.
 - **Access controls are respected.** A sign-in wall, CAPTCHA or HTTP 403 stops that source and is reported. You are responsible for following each job board's terms of use.
 
@@ -104,6 +104,7 @@ For a new database, apply [the schema](storage/sql/schema.sql). For an existing 
 11. [Display deduplication](storage/sql/add_display_deduplication.sql)
 12. [Requirement evidence ledger](storage/sql/add_match_breakdown.sql)
 13. [Citizenship flag](storage/sql/add_citizenship_flag.sql)
+14. [Permanent work rights screening](storage/sql/add_permanent_work_rights_screening.sql)
 
 After applying the capture classification migration to an existing database, run `venv/bin/python -m storage.posting` to classify earlier captures and extract their key technologies.
 
@@ -200,7 +201,7 @@ Scheduled runs read `prompts/daily_job_pipeline.md`. Company review, resume matc
 
 ### Mandatory citizenship and permanent residency
 
-After creating a new database or upgrading an existing one, apply `storage/sql/add_citizenship_screening.sql`. It adds `citizenship_pr_required`, detects mandatory Australian citizenship/PR restrictions, and backfills existing captures. A database trigger keeps the flag in step with the posting text. `storage/sql/add_citizenship_flag.sql` then removes the zero score this rule first enforced: a flagged posting is scored like any other, the Job Library shows "Citizenship or PR required" on its card, and the document stage leaves it out. The rule reflects the confirmed subclass 485 visa. Explicit visa alternatives, optional preferences and unrelated citizenship references do not trigger it. Reapply the migration to refresh the detector and backfill after rule changes. Changing the applicant's residency status requires reviewing this rule.
+After creating a new database or upgrading an existing one, apply `storage/sql/add_citizenship_screening.sql`. It adds `citizenship_pr_required`, detects mandatory Australian citizenship/PR restrictions, and backfills existing captures. A database trigger keeps the flag in step with the posting text. `storage/sql/add_citizenship_flag.sql` then removes the zero score this rule first enforced: a flagged posting is scored like any other, the Job Library shows "Citizenship or PR required" on its card, and the document stage leaves it out. `storage/sql/add_permanent_work_rights_screening.sql` extends the detector: a posting that demands permanent work rights, such as "permanent work rights in Australia" or "authorised to work in Australia on a permanent basis", carries the same flag. "Permanent" has to describe the work rights; a permanent role that asks for full or unrestricted work rights is not flagged, because the 485 visa meets those. The rule reflects the confirmed subclass 485 visa. Explicit visa alternatives, optional preferences and unrelated citizenship references do not trigger it. Reapply the migration to refresh the detector and backfill after rule changes. Changing the applicant's residency status requires reviewing this rule.
 
 Run `venv/bin/python -m unittest discover -s tests -p test_citizenship_screening.py -v` against the migrated local database. The tests roll back their attempted updates.
 

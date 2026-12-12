@@ -365,7 +365,7 @@ def job_detail(conn, capture_id):
     else:
         clearance_note = ""
         if row["citizenship_pr_required"]:
-            clearance_note = "<p>This posting requires Australian citizenship or permanent residency. It is scored like any other posting.</p>"
+            clearance_note = "<p>This posting requires Australian citizenship, permanent residency or permanent work rights. It is scored like any other posting.</p>"
         details = details or "<p>No match details available yet.</p>"
     downloads = []
     for kind, label in DOCUMENTS.items():

@@ -21,6 +21,17 @@ class CitizenshipScreeningTests(unittest.TestCase):
             'Equal opportunity regardless of citizenship, gender or race.': False,
             'Experience designing citizen, customer and self-service platforms.': False,
             'PR reviews and CI/CD are essential.': False,
+            # Permanent work rights exclude a temporary visa; "permanent" must describe the rights, not the role.
+            'To be considered for this position, candidates must be legally authorised to work in Australia on a permanent basis without any restrictions.': True,
+            'As these are ongoing (permanent) roles, you will require permanent work rights in Australia to be considered': True,
+            'Permanent working rights in Australia': True,
+            'This role requires permanent, unrestricted work rights in Australia.': True,
+            'You must have the right to work in Australia permanently.': True,
+            'Permanent work rights are preferred.': False,
+            'You must hold permanent work rights or a valid work visa.': False,
+            'This is a permanent role and you must have full working rights in Australia.': False,
+            'Applicants must have full, unrestricted working rights in Australia or New Zealand': False,
+            'Conduct root cause analyses, driving permanent resolutions and preventative actions': False,
         }
         with connect() as conn:
             for text, expected in cases.items():
