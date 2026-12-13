@@ -213,7 +213,7 @@ def main():
     if args.days is not None:
         community = SETTINGS.get("community", {})
         settings = {"community": {**community, **{
-            key: {**community.get(key, {}), "max_age_days": args.days, "max_pages": 80} for key in keys}}}
+            key: {**community.get(key, {}), "max_age_days": args.days, "max_pages": 500} for key in keys}}}
     action = preview if args.preview else collect_boards
 
     if not any(BOARDS[key].USES_BROWSER for key in keys):

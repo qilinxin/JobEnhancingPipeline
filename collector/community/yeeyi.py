@@ -103,7 +103,8 @@ def listing(fetcher, options):
     for city in options.get("cities") or list(CITIES):
         if city not in CITIES:
             raise ValueError(f"Unknown Yeeyi city: {city}")
-        for page in range(1, int(options.get("max_pages", 15)) + 1):
+        last_page = int(options.get("max_pages", 15))
+        for page in range(1, last_page + 1):
             posts = parse_list(fetcher.get(list_url(city, page)))
             recent = [post for post in posts if post["refreshed_at"] and post["refreshed_at"] >= cutoff]
             for post in recent:
@@ -113,6 +114,9 @@ def listing(fetcher, options):
             # Pinned posts sit above the dated list, so only an all-old page ends the city.
             if not any(post in recent for post in posts if not post["pinned"]):
                 break
+            if page == last_page:
+                print(f"Yeeyi {city}: stopped at the page limit ({last_page}) with posts still within range. "
+                      "Raise max_pages to read further back.", flush=True)
 
 
 def read(fetcher, candidate):

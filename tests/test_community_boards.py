@@ -156,6 +156,9 @@ class YeeyiTests(unittest.TestCase):
         found = list(yeeyi.listing(pages, {"cities": ["sydney"], "max_age_days": 7}))
         self.assertEqual([item["url"] for item in found], [yeeyi.posting_url("sydney", "2"), yeeyi.posting_url("sydney", "4")])
         self.assertEqual(pages.requested, [yeeyi.list_url("sydney", 1), yeeyi.list_url("sydney", 2)])
+        capped = Pages(pages.pages)
+        list(yeeyi.listing(capped, {"cities": ["sydney"], "max_age_days": 7, "max_pages": 1}))
+        self.assertEqual(capped.requested, [yeeyi.list_url("sydney", 1)])
 
     def test_posting_becomes_a_capture_record_with_contacts(self):
         candidate = {"url": yeeyi.posting_url("sydney", "9"), "title": "招聘", "city": "sydney"}
