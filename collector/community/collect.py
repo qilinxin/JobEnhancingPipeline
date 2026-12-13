@@ -1,4 +1,8 @@
-"""Collect the community boards: one collection run per board, technology roles only."""
+"""Collect the boards read outside the three search tabs: one collection run per board.
+
+The Chinese community boards, the company career pages and the LinkedIn job posts share
+this loop. Each board module lists candidates and reads the ones that are not stored yet.
+"""
 
 import argparse
 import re
@@ -8,19 +12,22 @@ from core.settings import SETTINGS
 from storage.postgres import collection_run, connect, known_job_urls, save_capture
 from storage.title_blacklist import title_exclusion_filter
 
+from .. import careers, linkedin_posts
 from . import discuz, sydneytoday, yeeyi
 from .fetch import Blocked, FailureBudget, FetchError, NotAllowed, PoliteFetcher
 from .memory import LeftOut
 from .screening import Rejected
 
-BOARDS = {board.KEY: board for board in (yeeyi, discuz.FREEOZ, discuz.OURSTEPS, sydneytoday)}
+BOARDS = {board.KEY: board for board in (yeeyi, discuz.FREEOZ, discuz.OURSTEPS, sydneytoday, careers, linkedin_posts)}
 HOSTS = {host: board.LABEL for board in BOARDS.values() for host in board.HOSTS}
 LABELS = {key: board.LABEL for key, board in BOARDS.items()}
 
 
 def board_options(key, settings=None):
-    community = (SETTINGS if settings is None else settings).get("community", {})
-    return {"delay_seconds": community.get("delay_seconds", 2.5), **community.get(key, {})}
+    """A board's options: `[community.<key>]` for a community board, a table of its own for the others."""
+    settings = SETTINGS if settings is None else settings
+    community = settings.get("community", {})
+    return {"delay_seconds": community.get("delay_seconds", 2.5), **community.get(key, {}), **(settings.get(key) or {})}
 
 
 SCRIPT_CHANGE = re.compile(r"(?<=[A-Za-z0-9])(?=[\u3400-\u9fff])|(?<=[\u3400-\u9fff])(?=[A-Za-z0-9])")
@@ -80,7 +87,7 @@ def new_postings(board, reader, options, *, known, excluded_title, errors, limit
         saved += 1
         if limit is not None and saved >= limit:
             break
-    print(f"{board.LABEL}: {len(candidates)} technology posts listed, {skipped} stored or left out before, "
+    print(f"{board.LABEL}: {len(candidates)} {getattr(board, 'LISTED', 'technology posts')} listed, {skipped} stored or left out before, "
           f"{rejected} left out now.", flush=True)
 
 
@@ -115,7 +122,7 @@ def collect_board(key, conn, *, reader, limit=None, run_ids=None, settings=None,
 def browser_reader(browser, key, settings=None):
     """Open the temporary tab a browser board reads through. The caller closes `reader.page`."""
     delay = max(4.0, float(board_options(key, settings)["delay_seconds"]))
-    return sydneytoday.Reader(browser.contexts[0].new_page(), delay=delay)
+    return BOARDS[key].Reader(browser.contexts[0].new_page(), delay=delay)
 
 
 def collect_boards(keys, *, browser=None, limit=None, run_ids=None, outcomes=None, settings=None):
@@ -212,8 +219,9 @@ def main():
     settings = SETTINGS
     if args.days is not None:
         community = SETTINGS.get("community", {})
-        settings = {"community": {**community, **{
-            key: {**community.get(key, {}), "max_age_days": args.days, "max_pages": 500} for key in keys}}}
+        settings = {**SETTINGS, "community": {**community, **{
+            key: {**community.get(key, {}), "max_age_days": args.days, "max_pages": 500} for key in keys}},
+            **{key: {**SETTINGS[key], "max_age_days": args.days} for key in keys if key in SETTINGS}}
     action = preview if args.preview else collect_boards
 
     if not any(BOARDS[key].USES_BROWSER for key in keys):

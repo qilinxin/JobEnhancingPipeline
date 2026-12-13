@@ -392,7 +392,7 @@ class WiringTests(unittest.TestCase):
         self.assertEqual(source_for_url("https://www.seek.com.au/job/1"), "SEEK")
 
     def test_the_pipeline_and_scheduler_know_every_board(self):
-        self.assertEqual(set(collect.BOARDS), {"yeeyi", "freeoz", "oursteps", "sydneytoday"})
+        self.assertEqual(set(collect.BOARDS), {"yeeyi", "freeoz", "oursteps", "sydneytoday", "careers", "linkedinposts"})
         self.assertLessEqual(set(collect.BOARDS), set(daily_pipeline.SOURCES))
         self.assertLessEqual(set(scheduler.SCHEDULED_SOURCES), set(daily_pipeline.SOURCES))
         self.assertLessEqual(set(daily_pipeline.DEFAULT_SOURCES), set(daily_pipeline.SOURCES))

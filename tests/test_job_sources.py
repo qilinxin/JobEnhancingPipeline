@@ -3,7 +3,8 @@ import re
 import unittest
 from pathlib import Path
 
-from collector.community.collect import HOSTS as COMMUNITY_HOSTS
+from collector import careers, linkedin_posts
+from collector.community.collect import BOARDS as COMMUNITY_BOARDS, HOSTS as COMMUNITY_HOSTS
 from collector.job_boards import HOSTS as BOARD_HOSTS
 from storage.metadata import posting_fields
 from datetime import datetime, timezone
@@ -17,31 +18,43 @@ SQL = Path(__file__).resolve().parents[1] / "storage" / "sql"
 
 class JobSourceTests(unittest.TestCase):
     def seed(self):
-        body = (SQL / "add_job_sources.sql").read_text(encoding="utf-8")
-        rows = re.findall(r"\('([^']+)', '(\w+)', '\{([^}]*)\}', (\d+)\)", body)
-        return {name: (language, set(hosts.split(","))) for name, language, hosts, _ in rows}
+        body = "".join((SQL / name).read_text(encoding="utf-8") for name in ("add_job_sources.sql", "add_company_careers_source.sql", "add_linkedin_posts_source.sql"))
+        rows = re.findall(r"\('([^']+)', '(\w+)',\s*'\{([^}]*)\}', (\d+)[,)]", body)
+        self.assertEqual(len({position for *_, position in rows}), len(rows))
+        return {name: (language, set(filter(None, hosts.split(",")))) for name, language, hosts, _ in rows}
 
     def test_every_collector_host_belongs_to_a_source_in_its_language(self):
         seed = self.seed()
-        self.assertEqual(set(seed), {"SEEK", "LinkedIn", "Indeed", *COMMUNITY_HOSTS.values()})
+        self.assertEqual(set(seed), {"SEEK", "LinkedIn", "Indeed", *(board.LABEL for board in COMMUNITY_BOARDS.values())})
         self.assertEqual({language for language, _ in seed.values()}, set(SOURCE_GROUPS))
         for host, name in BOARD_HOSTS.items():
             self.assertEqual(seed[name][0], "english")
             self.assertIn(host, seed[name][1])
+        languages = {board.LABEL: getattr(board, "LANGUAGE", "chinese") for board in COMMUNITY_BOARDS.values()}
+        self.assertEqual(languages["Company careers"], "english")
         for host, name in COMMUNITY_HOSTS.items():
-            self.assertEqual(seed[name][0], "chinese")
+            self.assertEqual(seed[name][0], languages[name])
             self.assertIn(host, seed[name][1])
         self.assertIn("www.linkedin.com", seed["LinkedIn"][1])
         hosts = [host for _, listed in seed.values() for host in listed]
         self.assertEqual(len(hosts), len(set(hosts)))
 
     def test_the_migrations_are_registered_in_order(self):
-        self.assertEqual(MIGRATIONS[-3:], ("add_job_sources.sql", "split_posting_headers.sql", "add_job_source_links.sql"))
+        self.assertEqual(MIGRATIONS[-6:], ("add_job_sources.sql", "split_posting_headers.sql", "add_job_source_links.sql",
+                                           "fix_job_source_lookup.sql", "add_company_careers_source.sql",
+                                           "add_linkedin_posts_source.sql"))
 
     def test_every_source_links_to_a_page_on_its_own_board(self):
         links = dict(re.findall(r"WHEN '([^']+)' THEN '([^']+)'", (SQL / "add_job_source_links.sql").read_text(encoding="utf-8")))
         seed = self.seed()
-        self.assertEqual(set(links), set(seed))
+        # Company careers spans several platforms; the Sources page links each company instead.
+        # LinkedIn posts links a post search from its own migration.
+        self.assertEqual(set(seed) - set(links), {careers.LABEL, linkedin_posts.LABEL})
+        posts = (SQL / "add_linkedin_posts_source.sql").read_text(encoding="utf-8")
+        self.assertIn("'https://www.linkedin.com/search/results/content/?", posts)
+        # A post's stored address names its source the way the database function reads it.
+        self.assertTrue(linkedin_posts.ADDRESS.startswith("urn:post:" + linkedin_posts.LABEL.lower().replace(" ", "-") + ":"))
+        self.assertIn("lower(replace(name, ' ', '-'))", posts)
         for name, url in links.items():
             self.assertTrue(url.startswith("https://"))
             self.assertIn(url.split("/")[2], seed[name][1])
@@ -58,6 +71,24 @@ class JobSourceTests(unittest.TestCase):
         self.assertIn("Nothing stored yet", page)
         self.assertIn('href="/sources" class="filter-tab active"', admin_tabs("sources"))
         self.assertNotIn('href="/sources"', render_shell("Captured jobs", "", guest=True))
+
+    def test_the_source_lookup_reads_the_address_it_is_given(self):
+        # job_sources has a url column, so a bare "url" in the function body would mean that column.
+        for name in ("fix_job_source_lookup.sql", "add_linkedin_posts_source.sql"):
+            body = (SQL / name).read_text(encoding="utf-8").split("$$")[1]
+            self.assertIn("substring($1 from '^https://", body)
+            self.assertNotRegex(body, r"\burl\b")
+        self.assertIn("UPDATE public.linkedin_jobs", (SQL / "fix_job_source_lookup.sql").read_text(encoding="utf-8"))
+
+    def test_sources_page_lists_the_company_career_pages(self):
+        companies = sources.company_pages({"companies": [{"name": "Acme & Co", "platform": "lever", "board": "acme"}]})
+        self.assertEqual(companies, [("Acme & Co", "https://jobs.lever.co/acme")])
+        page = sources.render([("Company careers", "english", None, 12, None)], companies)
+        self.assertIn('<a class="source-link" href="#companies">Company careers</a>', page)
+        self.assertIn('<td class="source-address">1 company page</td><td class="number">12</td>', page)
+        self.assertIn('<h2 id="companies" class="section-title">Company career pages</h2>', page)
+        self.assertIn('href="https://jobs.lever.co/acme" target="_blank" rel="noopener">Acme &amp; Co ↗</a>', page)
+        self.assertNotIn('id="companies"', sources.render([("SEEK", "english", "https://www.seek.com.au/", 1, None)]))
 
     def test_a_posting_header_splits_into_company_and_location(self):
         short = {"title": "Engineer", "company": "Engineer \n\nAcme • Sydney, New South Wales, Australia (Hybrid)", "location": ""}

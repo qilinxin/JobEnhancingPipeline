@@ -4,7 +4,7 @@ A personal job-search pipeline. It reads job postings, scores each one against a
 
 ## What it does
 
-1. **Gather.** Brings the postings from your open job-board search pages into one database, together with technology roles from Chinese-language community boards. A title filter drops unwanted roles before a posting is opened.
+1. **Gather.** Brings the postings from your open job-board search pages into one database, together with technology roles from Chinese-language community boards, [company career pages](#company-career-pages) and [LinkedIn hiring posts](#linkedin-hiring-posts). A title filter drops unwanted roles before a posting is opened.
 2. **Review the company.** Uses public sources to tell work on a company's own products from external client delivery.
 3. **Score the match.** A model extracts each requirement from the job description and quotes the supporting line in the resume. Code checks both quotes and calculates the score from a fixed rubric.
 4. **Prepare documents.** For postings above the score threshold, builds a resume and cover letter from confirmed bullets, renders the pages and checks them.
@@ -47,7 +47,7 @@ The [changelog](CHANGELOG.md) lists each release. The Job Library shows the runn
 
 - [workflow/](workflow/) runs the daily steps in order. Start with [start_job.sh](start_job.sh).
 - [core/](core/) holds the shared settings, prompt loading and the Codex and Claude CLI wrappers. It imports no other project package.
-- [collector/](collector/) contains one adapter for each job board and the shared reading and storage loop. [collector/community/](collector/community/) holds the [community boards](#community-job-boards).
+- [collector/](collector/) contains one adapter for each job board and the shared reading and storage loop. [collector/community/](collector/community/) holds the [community boards](#community-job-boards) and the loop that the career pages and LinkedIn posts share with them.
 - [storage/](storage/) writes captures, classifies repeats and maintains PostgreSQL. The [SQL files](storage/sql/) include the schema, migrations and verification query.
 - [scoring/](scoring/) runs company review and resume matching.
 - [documents/](documents/) selects eligible postings and prepares resumes and cover letters.
@@ -175,6 +175,34 @@ venv/bin/python -m collector.community --source yeeyi --days 45
 ```
 
 The second command stores a longer first range than the daily default. It prints a run ID for each board; review and score a run with `venv/bin/python -m scoring.delivery_review --run-id ID` and `venv/bin/python -m scoring.match_review --run-id ID`.
+
+## Company career pages
+
+Many employers publish their openings on an applicant-tracking platform whose job feed is public. The `careers` source reads those feeds for the companies listed under `[careers]` in `config/workflow.toml`:
+
+| Platform | Feed | Posting address |
+| --- | --- | --- |
+| `greenhouse` | `boards-api.greenhouse.io/v1/boards/<board>/jobs` | `job-boards.greenhouse.io/<board>/jobs/<id>` |
+| `lever` | `api.lever.co/v0/postings/<board>` | `jobs.lever.co/<board>/<id>` |
+| `ashby` | `api.ashbyhq.com/posting-api/job-board/<board>` | `jobs.ashbyhq.com/<board>/<id>` |
+| `workable` | `apply.workable.com/api/v1/widget/accounts/<board>` | `apply.workable.com/j/<shortcode>` |
+
+One request per company returns every open role with its description. A role is captured when its location is in Australia, its title names a software engineering role and it was first published within `max_age_days`. It then goes through the title filter, company review, scoring and documents like any other posting. The administrator's Sources page links every listed company's career page.
+
+To add a company, find the platform and board name in the address of its career page and add a line to `companies`. A platform whose robots.txt rules out the reader is not read: SmartRecruiters is one, so companies that use it are not listed. A company whose feed fails is skipped for that run and the others are still read.
+
+## LinkedIn hiring posts
+
+Recruiters and hiring managers often announce a role in an ordinary LinkedIn post instead of a job listing. The `linkedinposts` source runs the post searches under `[linkedinposts]` in `config/workflow.toml`, sorted by latest, through a temporary tab in the dedicated Chrome window, which must be signed in to LinkedIn. It waits several seconds between searches and stops on a sign-in or verification page.
+
+A post is captured when it has hiring wording, names an engineering role and mentions an Australian location. Job seekers' posts, digests of many roles and posts by the authors in `blocked_authors` are left out. [The rules](collector/linkedin_posts.py) use keywords and make no model call, so the title is the role the post names and the company is known only when the author's headline or company page gives it.
+
+A post in the search results carries no address of its own. It is stored under `urn:post:linkedin-posts:<digest of its text>`, so the same advertisement reposted by several pages is stored once, and its **Listing details** block names the author and holds a search for the post's first words. The Job Library shows that search as **Find the post on LinkedIn**.
+
+```sh
+venv/bin/python -m collector.community --source careers --preview
+venv/bin/python -m collector.community --source linkedinposts --preview
+```
 
 ## Import existing JSONL records
 

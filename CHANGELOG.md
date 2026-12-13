@@ -4,6 +4,18 @@ Generated from `core/releases.py`; edit that file and run `python -m core.releas
 
 ## 2.x: Community sources
 
+### 2.8 (2026-12-14): LinkedIn hiring posts
+
+- Hiring posts on LinkedIn are a pipeline source: a few post searches, sorted by latest, are read through a temporary tab in the dedicated Chrome window.
+- A post is captured when it announces an engineering role in Australia. Job seekers' posts and digests of many roles are left out.
+- A post has no address of its own, so its description names the author and holds a search that finds it again; the same advertisement reposted by several pages is stored once.
+
+### 2.7 (2026-12-14): Company career pages
+
+- Engineering roles in Australia are read from the public job feeds behind company career pages on Greenhouse, Lever, Ashby and Workable.
+- The companies are listed in config/workflow.toml, and the Sources page links each company's career page.
+- Postings stored since version 2.3 were all given the first source; each now has the source its address names.
+
 ### 2.6 (2026-12-13): Requirements stated in the title
 
 - A requirement may quote the posting's title as well as its description, so a short post that names the role only in its title can be scored.

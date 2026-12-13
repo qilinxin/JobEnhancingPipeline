@@ -416,6 +416,9 @@ progress.scoreline{appearance:none;display:block;width:100%;height:3px;border:0;
 .source-link:hover{text-decoration:underline}
 .source-address{color:var(--muted)}
 .source-table th,.source-table td{white-space:nowrap;overflow-wrap:normal}
+.section-title{font-size:17px;margin:30px 0 6px}
+.company-links{display:flex;flex-wrap:wrap;gap:8px 10px;margin-top:14px}
+.company-link{border:1px solid var(--line,#dfe5e0);border-radius:7px;padding:6px 11px;font-size:13px;background:#fff}
 
 /* Show one capture day or the last few days up to it. */
 .sourcegroups.ranges{padding:3px;border-radius:7px;align-self:center;width:auto}

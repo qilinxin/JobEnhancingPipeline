@@ -16,7 +16,9 @@ LEGACY_MIGRATIONS = ("add_title_blacklist.sql", "add_citizenship_screening.sql",
               "add_display_deduplication.sql", "add_match_breakdown.sql")
 MIGRATIONS = (*LEGACY_MIGRATIONS, "add_web_auth.sql", "add_web_visits.sql", "add_pipeline_runs.sql",
               "add_citizenship_flag.sql", "add_permanent_work_rights_screening.sql",
-              "add_job_sources.sql", "split_posting_headers.sql", "add_job_source_links.sql")
+              "add_job_sources.sql", "split_posting_headers.sql", "add_job_source_links.sql",
+              "fix_job_source_lookup.sql",
+              "add_company_careers_source.sql", "add_linkedin_posts_source.sql")
 
 
 def migration_body(body):

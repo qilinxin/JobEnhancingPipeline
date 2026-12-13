@@ -1,6 +1,6 @@
 # Shared, versioned workflow defaults. CLI options override these defaults.
 [workflow]
-sources = ["linkedin", "seek", "yeeyi", "freeoz", "oursteps", "sydneytoday"]
+sources = ["linkedin", "seek", "yeeyi", "freeoz", "oursteps", "sydneytoday", "careers", "linkedinposts"]
 min_document_score = 75
 cdp_url = "http://127.0.0.1:9222"
 
@@ -51,3 +51,69 @@ max_pages = 1
 # 5224 IT and programming, 5226 internet and telecommunications.
 categories = ["5224", "5226"]
 max_age_days = 30
+
+# Company career pages, read from each company's public job feed. Only engineering
+# roles located in Australia are captured. `platform` is the applicant-tracking
+# system that hosts the company's postings and `board` is the company's name on it.
+[careers]
+# Roles first published within this many days are captured.
+max_age_days = 30
+companies = [
+    { name = "Airwallex", platform = "ashby", board = "airwallex" },
+    { name = "Culture Amp", platform = "greenhouse", board = "cultureamp" },
+    { name = "Immutable", platform = "lever", board = "immutable" },
+    { name = "Deputy", platform = "lever", board = "deputy" },
+    { name = "Buildkite", platform = "greenhouse", board = "buildkite" },
+    { name = "Prospa", platform = "greenhouse", board = "prospa" },
+    { name = "Octopus Deploy", platform = "greenhouse", board = "octopusdeploy" },
+    { name = "Eucalyptus", platform = "greenhouse", board = "eucalyptus" },
+    { name = "Xero", platform = "ashby", board = "xero" },
+    { name = "Block", platform = "greenhouse", board = "block" },
+    { name = "Airtasker", platform = "ashby", board = "airtasker" },
+    { name = "Nearmap", platform = "greenhouse", board = "nearmap" },
+    { name = "Q-CTRL", platform = "lever", board = "q-ctrl" },
+    { name = "Lorikeet", platform = "ashby", board = "lorikeet" },
+    { name = "Relevance AI", platform = "ashby", board = "relevanceai" },
+    { name = "Dovetail", platform = "ashby", board = "dovetail" },
+    { name = "Mable", platform = "lever", board = "mable" },
+    { name = "Megaport", platform = "lever", board = "megaport" },
+    { name = "Easygo", platform = "greenhouse", board = "easygo" },
+    { name = "VivCourt Trading", platform = "greenhouse", board = "vivcourt" },
+    { name = "IMC Trading", platform = "greenhouse", board = "imc" },
+    { name = "Akuna Capital", platform = "greenhouse", board = "akunacapital" },
+    { name = "Sitemate", platform = "ashby", board = "sitemate" },
+    { name = "Vow", platform = "ashby", board = "vow" },
+    { name = "Appen", platform = "greenhouse", board = "appen" },
+    { name = "Rokt", platform = "workable", board = "rokt" },
+    { name = "Pepperstone", platform = "workable", board = "pepperstone" },
+    { name = "Stripe", platform = "greenhouse", board = "stripe" },
+    { name = "Databricks", platform = "greenhouse", board = "databricks" },
+    { name = "MongoDB", platform = "greenhouse", board = "mongodb" },
+    { name = "Datadog", platform = "greenhouse", board = "datadog" },
+    { name = "Okta", platform = "greenhouse", board = "okta" },
+    { name = "GitLab", platform = "greenhouse", board = "gitlab" },
+    { name = "Elastic", platform = "greenhouse", board = "elastic" },
+    { name = "Twilio", platform = "greenhouse", board = "twilio" },
+    { name = "Anthropic", platform = "greenhouse", board = "anthropic" },
+    { name = "OpenAI", platform = "ashby", board = "openai" },
+    { name = "Snowflake", platform = "ashby", board = "snowflake" },
+    { name = "Thoughtworks", platform = "ashby", board = "thoughtworks" },
+    { name = "Palantir", platform = "lever", board = "palantir" },
+    { name = "Coinbase", platform = "greenhouse", board = "coinbase" },
+]
+
+# Hiring posts on LinkedIn, read through a temporary tab in the dedicated Chrome window.
+# Each query is a post search sorted by latest. Posts that announce an engineering
+# role in Australia are captured; job seekers' posts and digests are left out.
+[linkedinposts]
+queries = [
+    "hiring software engineer sydney",
+    "hiring java australia",
+    "hiring backend engineer australia",
+]
+# LinkedIn's own date filter: past-24h, past-week or past-month.
+posted = "past-24h"
+# Screens of results read per query.
+scrolls = 3
+# Posts by these authors are left out; a name matches when the author's name contains it.
+blocked_authors = ["Freelanly"]

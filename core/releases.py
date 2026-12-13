@@ -11,6 +11,16 @@ SERIES = {
     "0": "Beta, before the AWS release",
 }
 RELEASES = (
+    {"version": "2.8", "date": "2026-12-14", "title": "LinkedIn hiring posts", "changes": (
+        "Hiring posts on LinkedIn are a pipeline source: a few post searches, sorted by latest, are read through a temporary tab in the dedicated Chrome window.",
+        "A post is captured when it announces an engineering role in Australia. Job seekers' posts and digests of many roles are left out.",
+        "A post has no address of its own, so its description names the author and holds a search that finds it again; the same advertisement reposted by several pages is stored once.",
+    )},
+    {"version": "2.7", "date": "2026-12-14", "title": "Company career pages", "changes": (
+        "Engineering roles in Australia are read from the public job feeds behind company career pages on Greenhouse, Lever, Ashby and Workable.",
+        "The companies are listed in config/workflow.toml, and the Sources page links each company's career page.",
+        "Postings stored since version 2.3 were all given the first source; each now has the source its address names.",
+    )},
     {"version": "2.6", "date": "2026-12-13", "title": "Requirements stated in the title", "changes": (
         "A requirement may quote the posting's title as well as its description, so a short post that names the role only in its title can be scored.",
     )},
