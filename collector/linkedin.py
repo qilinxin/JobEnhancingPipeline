@@ -35,6 +35,10 @@ SEMANTIC_CARDS = f'[role="button"][componentkey^="{SEMANTIC_CARD_PREFIX}"]'
 SEMANTIC_CARD_TITLE = 'p span[aria-hidden="true"]'
 NEXT_PAGE = "Next"
 CAPTURE_DELAY_SECONDS = (3, 10)
+# LinkedIn pauses an account's search for "unusual search traffic", so its postings are opened more slowly.
+LINKEDIN_DELAY_SECONDS = (8, 20)
+# LinkedIn's notice when it has paused search on the account.
+SEARCH_PAUSED = re.compile(r"unusual search traffic|search activity on your account has been paused", re.I)
 SEMANTIC_DETAILS = {
     "panel": '[data-sdui-screen$=".SemanticJobDetails"]',
     "identity": 'a[href*="/jobs/view/"]',
@@ -171,6 +175,9 @@ def check_access(page):
         raise StopCollection("LinkedIn requires sign-in.")
     if path.startswith(("/checkpoint", "/challenge")):
         raise StopCollection("LinkedIn requires a security check or has restricted access.")
+    if page.get_by_text(SEARCH_PAUSED).count():
+        raise StopCollection("LinkedIn paused search on this account for unusual search traffic. "
+                             "Nothing was bypassed; leave LinkedIn alone until the pause is lifted.")
     public_results = page.locator("a.base-card__full-link").count() > 0
     blockers = page.locator(BLOCK_ELEMENTS)
     for blocker in blockers.all():
@@ -357,7 +364,7 @@ def collect_cards(page, args, playwright_error, conn, run):
         if url in seen:
             continue
         if attempted:
-            sleep(uniform(*CAPTURE_DELAY_SECONDS))
+            sleep(uniform(*LINKEDIN_DELAY_SECONDS))
             check_access(page)
         attempted = True
         try:

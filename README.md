@@ -193,7 +193,9 @@ To add a company, find the platform and board name in the address of its career 
 
 ## LinkedIn hiring posts
 
-Recruiters and hiring managers often announce a role in an ordinary LinkedIn post instead of a job listing. The `linkedinposts` source runs the post searches under `[linkedinposts]` in `config/workflow.toml`, sorted by latest, through a temporary tab in the dedicated Chrome window, which must be signed in to LinkedIn. It waits several seconds between searches and stops on a sign-in or verification page.
+Recruiters and hiring managers often announce a role in an ordinary LinkedIn post instead of a job listing. The `linkedinposts` source runs the post searches under `[linkedinposts]` in `config/workflow.toml`, sorted by latest, through a temporary tab in the dedicated Chrome window, which must be signed in to LinkedIn. It waits at least 20 seconds between searches and stops on a sign-in or verification page.
+
+LinkedIn pauses an account's search ("unusual search traffic") after many searches in a short time: about 25 searches within an hour did it during testing. The source is therefore not in the default or scheduled sources. Run it by hand, at most once a day, with `./start_job.sh --source linkedinposts`; when LinkedIn shows the pause notice the reader stops and nothing is bypassed.
 
 A post is captured when it has hiring wording, names an engineering role and mentions an Australian location. Job seekers' posts, digests of many roles and posts by the authors in `blocked_authors` are left out. [The rules](collector/linkedin_posts.py) use keywords and make no model call, so the title is the role the post names and the company is known only when the author's headline or company page gives it.
 
@@ -202,6 +204,7 @@ A post in the search results carries no address of its own. It is stored under `
 ```sh
 venv/bin/python -m collector.community --source careers --preview
 venv/bin/python -m collector.community --source linkedinposts --preview
+venv/bin/python -m collector.community --source linkedinposts --days 7   # the past week: many more results, use sparingly
 ```
 
 ## Import existing JSONL records

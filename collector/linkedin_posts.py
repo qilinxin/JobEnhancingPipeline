@@ -6,6 +6,10 @@ config/workflow.toml in the signed-in browser, sorted by latest, and keeps posts
 announce an engineering role in Australia. Job seekers' posts and digests of many
 unrelated roles are left out. The rules use keywords only and make no model call.
 
+LinkedIn pauses an account's search after many searches in a short time, so this
+board is not part of the scheduled runs. Run it by hand, at most once a day; it
+stops as soon as LinkedIn shows its pause notice.
+
 A post in the search results carries no address of its own, so a post is identified
 by its text, and the stored description says who posted it and how to find it. The
 same advertisement reposted by several pages is one post.
@@ -60,6 +64,8 @@ JOB_SEEKER = keywords(
 # A digest lists many unrelated roles: numbered entries, or entries with their own link or "@Company @City".
 DIGEST_ENTRY = re.compile(r"(?m)^.{3,120}\s@\S.{0,60}\s@\S|(?i:apply\s*:)\s*https?://|^\s*\d{1,2}[.)]\s+\S")
 DIGEST_ENTRIES = 4
+# Seconds between two searches, at least. LinkedIn pauses search after many in a short time.
+MIN_DELAY = 20.0
 MORE = re.compile(r"\n?\s*(?:…|\.\.\.)\s*more\s*$")
 LINK = re.compile(r"https?://\S+")
 ROLE_LEAD = re.compile(
@@ -83,7 +89,7 @@ class Reader:
 
     def __init__(self, page, delay=6.0):
         self.page = page
-        self.delay = delay
+        self.delay = max(delay, MIN_DELAY)
         self.request_count = 0
 
     def search(self, query, *, posted="past-24h", scrolls=3):
@@ -101,13 +107,26 @@ class Reader:
             raise Blocked("LinkedIn left the post search page.")
         results = self.page.locator('main [role="listitem"]')
         empty = self.page.get_by_text("No results found")
+        paused = self.page.get_by_text(linkedin.SEARCH_PAUSED)
         try:
-            results.or_(empty).first.wait_for(timeout=15000)
-        except Exception as error:  # Playwright's timeout: neither posts nor the empty notice appeared.
+            results.or_(empty).or_(paused).first.wait_for(timeout=15000)
+        except Exception as error:  # Playwright's timeout: neither posts nor a notice appeared.
             raise FetchError(f"LinkedIn showed no post results for '{query}'.") from error
-        for _ in range(scrolls):
+        if paused.count():
+            raise Blocked("LinkedIn paused search on this account for unusual search traffic. "
+                          "Nothing was bypassed; leave post searches alone until LinkedIn lifts the pause.")
+        # The results scroll inside the page's main panel, so the pointer rests on it first.
+        box = self.page.locator("main").first.bounding_box()
+        if box:
+            self.page.mouse.move(box["x"] + box["width"] / 2, box["y"] + min(box["height"], 600) / 2)
+        unchanged = 0
+        for _ in range(scrolls):  # Stop early once two scrolls bring no further posts.
+            before = results.count()
             self.page.mouse.wheel(0, 5000)
             self.page.wait_for_timeout(int(uniform(1800, 3200)))
+            unchanged = unchanged + 1 if results.count() == before else 0
+            if unchanged == 2:
+                break
         return self.page.evaluate(POSTS)
 
 
@@ -200,10 +219,17 @@ def candidate_from(post, blocked_authors=()):
             "author": post.get("author") or "", "author_url": post.get("author_url") or "", "card": post.get("card") or ""}, None
 
 
+def window(days):
+    """LinkedIn's date filter that covers a look-back of this many days."""
+    return "past-24h" if days <= 1 else "past-week" if days <= 7 else "past-month"
+
+
 def listing(reader, options):
     blocked = options.get("blocked_authors") or ()
+    days = int(options.get("max_age_days", 1))
+    scrolls = int(options.get("scrolls", 3)) * min(max(days, 1), 7)
     for query in options.get("queries") or ():
-        posts = reader.search(query, posted=options.get("posted", "past-24h"), scrolls=int(options.get("scrolls", 3)))
+        posts = reader.search(query, posted=window(days), scrolls=scrolls)
         kept, reasons = [], {}
         for post in posts:
             candidate, reason = candidate_from(post, blocked)

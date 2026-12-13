@@ -12,7 +12,8 @@ SERIES = {
 }
 RELEASES = (
     {"version": "2.8", "date": "2026-12-14", "title": "LinkedIn hiring posts", "changes": (
-        "Hiring posts on LinkedIn are a pipeline source: a few post searches, sorted by latest, are read through a temporary tab in the dedicated Chrome window.",
+        "Hiring posts on LinkedIn can be read as a source: post searches for the large Australian cities, sorted by latest, are read through a temporary tab in the dedicated Chrome window.",
+        "The source is run by hand and is not part of the scheduled runs, because LinkedIn pauses an account's search after many searches in a short time; the reader stops at that notice.",
         "A post is captured when it announces an engineering role in Australia. Job seekers' posts and digests of many roles are left out.",
         "A post has no address of its own, so its description names the author and holds a search that finds it again; the same advertisement reposted by several pages is stored once.",
     )},

@@ -1,6 +1,6 @@
 # Shared, versioned workflow defaults. CLI options override these defaults.
 [workflow]
-sources = ["linkedin", "seek", "yeeyi", "freeoz", "oursteps", "sydneytoday", "careers", "linkedinposts"]
+sources = ["linkedin", "seek", "yeeyi", "freeoz", "oursteps", "sydneytoday", "careers"]
 min_document_score = 75
 cdp_url = "http://127.0.0.1:9222"
 
@@ -84,6 +84,14 @@ companies = [
     { name = "Sitemate", platform = "ashby", board = "sitemate" },
     { name = "Vow", platform = "ashby", board = "vow" },
     { name = "Appen", platform = "greenhouse", board = "appen" },
+    { name = "Prezzee", platform = "greenhouse", board = "prezzee" },
+    { name = "Plenti", platform = "lever", board = "plenti" },
+    { name = "hipages", platform = "greenhouse", board = "hipagesgroup" },
+    { name = "AirTrunk", platform = "greenhouse", board = "airtrunk" },
+    { name = "THE ICONIC", platform = "greenhouse", board = "theiconic" },
+    { name = "Kogan", platform = "lever", board = "kogan" },
+    { name = "UpGuard", platform = "ashby", board = "upguard" },
+    { name = "Bugcrowd", platform = "greenhouse", board = "bugcrowd" },
     { name = "Rokt", platform = "workable", board = "rokt" },
     { name = "Pepperstone", platform = "workable", board = "pepperstone" },
     { name = "Stripe", platform = "greenhouse", board = "stripe" },
@@ -100,20 +108,32 @@ companies = [
     { name = "Thoughtworks", platform = "ashby", board = "thoughtworks" },
     { name = "Palantir", platform = "lever", board = "palantir" },
     { name = "Coinbase", platform = "greenhouse", board = "coinbase" },
+    { name = "Intercom", platform = "greenhouse", board = "intercom" },
+    { name = "Airbnb", platform = "greenhouse", board = "airbnb" },
+    { name = "Vercel", platform = "greenhouse", board = "vercel" },
+    { name = "ClickUp", platform = "ashby", board = "clickup" },
 ]
 
 # Hiring posts on LinkedIn, read through a temporary tab in the dedicated Chrome window.
+# This source is not in the default or scheduled sources: LinkedIn pauses an account's
+# search after many searches in a short time. Run it by hand, at most once a day.
 # Each query is a post search sorted by latest. Posts that announce an engineering
 # role in Australia are captured; job seekers' posts and digests are left out.
 [linkedinposts]
 queries = [
     "hiring software engineer sydney",
+    "hiring software engineer melbourne",
+    "hiring software engineer brisbane",
+    "hiring software engineer perth",
+    "hiring software engineer adelaide",
+    "hiring software engineer canberra",
     "hiring java australia",
     "hiring backend engineer australia",
 ]
-# LinkedIn's own date filter: past-24h, past-week or past-month.
-posted = "past-24h"
-# Screens of results read per query.
+# Posts from this many days are read: one day for the daily runs. LinkedIn filters
+# by the past 24 hours, week or month, so 2 to 7 days read the past week.
+max_age_days = 1
+# Screens of results read per query for each day of that range.
 scrolls = 3
 # Posts by these authors are left out; a name matches when the author's name contains it.
 blocked_authors = ["Freelanly"]

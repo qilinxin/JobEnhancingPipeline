@@ -8,7 +8,7 @@ from time import sleep
 from zoneinfo import ZoneInfo
 
 SYDNEY = ZoneInfo("Australia/Sydney")
-SCHEDULED_SOURCES = ("linkedin", "seek", "indeed", "yeeyi", "freeoz", "oursteps", "sydneytoday", "careers", "linkedinposts")
+SCHEDULED_SOURCES = ("linkedin", "seek", "indeed", "yeeyi", "freeoz", "oursteps", "sydneytoday", "careers")
 
 
 def claim_slot(directory, now, times):

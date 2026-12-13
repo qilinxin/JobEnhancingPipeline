@@ -1,7 +1,7 @@
 """LinkedIn hiring posts: which posts are captured, the role they name and the stored record."""
 import unittest
 
-from collector import linkedin_posts as posts
+from collector import linkedin, linkedin_posts as posts
 from collector.community import collect
 
 MANAGER = {
@@ -95,14 +95,29 @@ class PostRecordTests(unittest.TestCase):
         self.assertTrue(callable(posts.Reader))
         options = collect.board_options("linkedinposts")
         self.assertTrue(options["queries"])
-        self.assertIn(options["posted"], ("past-24h", "past-week", "past-month"))
+        self.assertEqual(options["max_age_days"], 1)
+        self.assertEqual([posts.window(days) for days in (1, 2, 7, 8, 30)],
+                         ["past-24h", "past-week", "past-week", "past-month", "past-month"])
+
+    def test_the_board_stays_out_of_scheduled_runs_and_knows_the_pause_notice(self):
+        from workflow import daily_pipeline, scheduler
+        self.assertIn("linkedinposts", daily_pipeline.SOURCES)
+        self.assertNotIn("linkedinposts", scheduler.SCHEDULED_SOURCES)
+        self.assertNotIn("linkedinposts", daily_pipeline.DEFAULT_SOURCES)
+        self.assertGreaterEqual(posts.Reader(page=None, delay=4.0).delay, 20.0)
+        self.assertTrue(linkedin.SEARCH_PAUSED.search("Our systems have detected unusual search traffic coming from your account"))
+        self.assertTrue(linkedin.SEARCH_PAUSED.search("search activity on your account has been paused. Try again later."))
 
     def test_listing_keeps_one_candidate_per_post_across_queries(self):
+        asked = []
+
         class Searches:
-            def search(self, query, **_):
+            def search(self, query, **how):
+                asked.append((query, how))
                 return [MANAGER, {"text": "Lovely day in Sydney for a walk by the harbour with the whole engineering team, thanks all!"}]
 
-        found = list(posts.listing(Searches(), {"queries": ["a", "b"]}))
+        found = list(posts.listing(Searches(), {"queries": ["a", "b"], "max_age_days": 7, "scrolls": 2}))
+        self.assertEqual(asked, [("a", {"posted": "past-week", "scrolls": 14}), ("b", {"posted": "past-week", "scrolls": 14})])
         self.assertEqual(len(found), 2)
         self.assertEqual(len({candidate["url"] for candidate in found}), 1)
 
