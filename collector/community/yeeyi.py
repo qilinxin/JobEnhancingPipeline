@@ -123,7 +123,7 @@ def read(fetcher, candidate):
     title = posting["title"] or candidate["title"]
     if not is_technology_role(title, posting["position"]):
         raise Rejected("not a technology role")
-    if reason := rejection_reason(title, posting["body"]):
+    if reason := rejection_reason(title, posting["body"], posting["company"]):
         raise Rejected(reason)
     if not posting["body"]:
         raise Rejected("the post has no description")

@@ -42,6 +42,8 @@ TRAINING_AD = keywords(
     r"证书|速拿|短期课程|课程报名|学费|求职辅导|保offer|背景提升|实习项目|简历修改|面试辅导|职业规划|"
     r"提前提高英文|名企内推|内推名额|成功案例|签约同学|安排.{0,6}(全职|工作|实习)|\bcareer\s+coach"
 )
+# Career-service firms advertise unnamed "multinational" openings to sell placement programs.
+PLACEMENT_FIRM = keywords(r"\bcareers?\b|求职|职业规划|背景提升|内推")
 LIKELY_SCAM = re.compile(
     r"线上\s*(运营|事务|客服|兼职|助理)|跨境\s*(电商客服|电商运营助理|对接)|电商\s*(运营代理|订单|客服)|订单处理|"
     r"居家|足不出户|无门槛|时间地点无限制|刷单|代理人员|网络兼职|手机兼职|在线销售支持|处理客户定单|商品上架"
@@ -80,12 +82,12 @@ def is_technology_role(title, position=""):
     return False
 
 
-def rejection_reason(title, body=""):
+def rejection_reason(title, body="", company=""):
     """Why a post is left out, or None for a job advertisement."""
     text = f"{title}\n{body}"
     if JOB_SEEKER.search(title or ""):
         return "job seeker's post"
-    if TRAINING_AD.search(text):
+    if TRAINING_AD.search(text) or PLACEMENT_FIRM.search(company or ""):
         return "training or placement advertisement"
     if LIKELY_SCAM.search(title or "") or len(LIKELY_SCAM.findall(body or "")) >= 2:
         return "likely scam"

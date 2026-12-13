@@ -122,9 +122,9 @@ def record_from(candidate, posting):
     body = tidy(posting.get("body"))
     if not body:
         raise Rejected("the post has no description")
-    if reason := rejection_reason(title, body):
-        raise Rejected(reason)
     details = {name: value for name, value in posting.get("details") or [] if name and value and value != "不限"}
+    if reason := rejection_reason(title, body, details.get("公司名称", "")):
+        raise Rejected(reason)
     visa = details.get("签证要求", "")
     suburb = candidate.get("suburb") or ""
     updated = re.search(r"\d{4}-\d{1,2}-\d{1,2}", posting.get("updated") or "")

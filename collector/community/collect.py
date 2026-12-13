@@ -1,6 +1,7 @@
 """Collect the community boards: one collection run per board, technology roles only."""
 
 import argparse
+import re
 import sys
 
 from core.settings import SETTINGS
@@ -9,6 +10,7 @@ from storage.title_blacklist import title_exclusion_filter
 
 from . import discuz, sydneytoday, yeeyi
 from .fetch import Blocked, FailureBudget, FetchError, NotAllowed, PoliteFetcher
+from .memory import LeftOut
 from .screening import Rejected
 
 BOARDS = {board.KEY: board for board in (yeeyi, discuz.FREEOZ, discuz.OURSTEPS, sydneytoday)}
@@ -21,26 +23,45 @@ def board_options(key, settings=None):
     return {"delay_seconds": community.get("delay_seconds", 2.5), **community.get(key, {})}
 
 
-def new_postings(board, reader, options, *, known, excluded_title, errors, limit=None):
+SCRIPT_CHANGE = re.compile(r"(?<=[A-Za-z0-9])(?=[\u3400-\u9fff])|(?<=[\u3400-\u9fff])(?=[A-Za-z0-9])")
+
+
+def mixed_script_filter(excluded_title):
+    """Apply the stored title filter to titles that run English and Chinese together.
+
+    The stored English keywords match whole words, and a Chinese character counts as a
+    word character, so "招聘Intern一名" would pass. The title is also checked with a
+    space at each change of script.
+    """
+    return lambda title: excluded_title(title) or excluded_title(SCRIPT_CHANGE.sub(" ", title or ""))
+
+
+def new_postings(board, reader, options, *, known, excluded_title, errors, limit=None, left_out=None):
     """Yield capture records for technology posts that are not stored yet.
 
     `known` receives every candidate address and returns those already stored.
+    `left_out` remembers posts an earlier run rejected; they are not opened again.
     """
+    excluded_title = mixed_script_filter(excluded_title)
+    remembered = left_out if left_out is not None else {}
     candidates = {}
     for candidate in board.listing(reader, options):
         if not excluded_title(candidate["title"]):
             candidates.setdefault(candidate["url"], candidate)
     stored = known(list(candidates))
+    skipped = sum(url in stored or url in remembered for url in candidates)
     failures = FailureBudget()
-    left_out = saved = 0
+    rejected = saved = 0
     for url, candidate in candidates.items():
-        if url in stored:
+        if url in stored or url in remembered:
             continue
         try:
             record = board.read(reader, candidate)
         except Rejected as reason:
-            left_out += 1
+            rejected += 1
             print(f"Left out: {candidate['title']} | {reason}", flush=True)
+            if left_out is not None:
+                left_out.add(url, reason)
             continue
         except (Blocked, NotAllowed):
             raise
@@ -52,13 +73,15 @@ def new_postings(board, reader, options, *, known, excluded_title, errors, limit
             continue
         failures.ok()
         if excluded_title(record["title"]):
+            if left_out is not None:
+                left_out.add(url, "title filter")
             continue
         yield record
         saved += 1
         if limit is not None and saved >= limit:
             break
-    print(f"{board.LABEL}: {len(candidates)} technology posts listed, {len(candidates) - len(stored & set(candidates))} "
-          f"not stored before, {left_out} left out.", flush=True)
+    print(f"{board.LABEL}: {len(candidates)} technology posts listed, {skipped} stored or left out before, "
+          f"{rejected} left out now.", flush=True)
 
 
 def check_permitted(board, reader):
@@ -67,20 +90,24 @@ def check_permitted(board, reader):
         reader.rules_for(board.SEARCH_URL).check(board.SEARCH_URL)
 
 
-def collect_board(key, conn, *, reader, limit=None, run_ids=None, settings=None):
+def collect_board(key, conn, *, reader, limit=None, run_ids=None, settings=None, left_out=None):
     """Store one board's new technology posts in a collection run and return the run."""
     board = BOARDS[key]
     check_permitted(board, reader)
     with collection_run(conn, search_url=board.SEARCH_URL, search_name=board.SEARCH_NAME) as run:
         if run_ids is not None:
             run_ids.append(run.id)
-        for record in new_postings(
-            board, reader, board_options(key, settings), known=lambda urls: known_job_urls(conn, urls),
-            excluded_title=title_exclusion_filter(conn), errors=run.errors, limit=limit,
-        ):
-            save_capture(conn, run.id, record)
-            run.saved += 1
-            print(f"{record['title']} | {record['canonical_url']}", flush=True)
+        left_out = LeftOut() if left_out is None else left_out
+        try:
+            for record in new_postings(
+                board, reader, board_options(key, settings), known=lambda urls: known_job_urls(conn, urls),
+                excluded_title=title_exclusion_filter(conn), errors=run.errors, limit=limit, left_out=left_out,
+            ):
+                save_capture(conn, run.id, record)
+                run.saved += 1
+                print(f"{record['title']} | {record['canonical_url']}", flush=True)
+        finally:
+            left_out.save()
         print(f"Saved {run.saved} jobs to PostgreSQL. Failed to read {len(run.errors)}.", flush=True)
     return run
 
@@ -132,17 +159,33 @@ def collect_boards(keys, *, browser=None, limit=None, run_ids=None, outcomes=Non
     return failed
 
 
+def stored_filters():
+    """The title filter and stored-address lookup for a preview; both only read the database."""
+    try:
+        with connect() as conn:
+            excluded_title = title_exclusion_filter(conn)
+
+        def known(urls):
+            with connect() as conn:
+                return known_job_urls(conn, urls)
+        return excluded_title, known
+    except Exception as error:  # A preview still works without the database.
+        print(f"Preview without the stored title filter: {(str(error).splitlines() or ['no database'])[0]}", file=sys.stderr)
+        return (lambda title: False), (lambda urls: set())
+
+
 def preview(keys, *, browser=None, limit=None, settings=None):
-    """Read the boards and print what would be captured, without opening the database."""
+    """Read the boards and print what a run would capture. Nothing is stored or remembered."""
     fetcher = PoliteFetcher(float(board_options("", settings)["delay_seconds"]))
+    excluded_title, known = stored_filters()
     for key in keys:
         board = BOARDS[key]
         reader = browser_reader(browser, key, settings) if board.USES_BROWSER else fetcher
         try:
             check_permitted(board, reader)
             errors = []
-            for record in new_postings(board, reader, board_options(key, settings), known=lambda urls: set(),
-                                       excluded_title=lambda title: False, errors=errors, limit=limit):
+            for record in new_postings(board, reader, board_options(key, settings), known=known,
+                                       excluded_title=excluded_title, errors=errors, limit=limit):
                 print(f"\n=== {board.LABEL} | {record['title']} | {record.get('company') or 'no company'} | "
                       f"{record.get('location') or 'no location'}\n{record['canonical_url']}\n{record['description']}")
         except FetchError as reason:

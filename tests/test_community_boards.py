@@ -1,10 +1,13 @@
 """Community job boards: screening rules, page parsing, polite reading and the shared collection loop."""
 import json
+import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from collector.community import collect, discuz, sydneytoday, yeeyi
+from collector.community.memory import LeftOut
 from collector.community.fetch import (Blocked, FailureBudget, FetchError, HostRules, NotAllowed, decode,
                                        in_visit_window, parse_visit_time)
 from collector.community.screening import (PR_NOTE, Rejected, contacts_in, description_with_details,
@@ -66,6 +69,8 @@ class ScreeningTests(unittest.TestCase):
         self.assertEqual(rejection_reason("跨境电商客服 居家办公"), "likely scam")
         self.assertEqual(rejection_reason("软件销售", "足不出户，无门槛，日结"), "likely scam")
         self.assertIsNone(rejection_reason("AI应用开发工程师", "负责语音 AI 产品的后端开发，可居家办公一天。"))
+        self.assertEqual(rejection_reason("大型跨国IT公司招聘", "毕业生软件开发工程师", "AP Career"), "training or placement advertisement")
+        self.assertIsNone(rejection_reason("Java 开发", "后端开发", "Careful Software Pty Ltd"))
 
     def test_contacts_are_read_from_the_body(self):
         found = contacts_in("电话 0412 345 678 或 +61 412 345 678，微信：good_dev01，邮箱 hr@example.com.")
@@ -310,6 +315,35 @@ class CollectionLoopTests(unittest.TestCase):
         self.assertEqual([record["canonical_url"] for record in records], ["u1", "u6"])
         self.assertEqual(board.read_urls, ["u1", "u4", "u5", "u6"])
         self.assertEqual(errors, ["Failed to read u5 | HTTP 500"])
+
+    def test_the_title_filter_reads_titles_that_mix_scripts(self):
+        import re
+        stored = re.compile(r"(?<!\w)intern(?!\w)|销售", re.I)  # The form the stored title filter uses.
+        excluded = collect.mixed_script_filter(lambda title: stored.search(title or "") is not None)
+        for title in ("招聘Intern一名", "IT Intern", "软件销售", "Java开发intern"):
+            self.assertTrue(excluded(title), title)
+        for title in ("招聘Java开发工程师", "International 软件公司招后端", "Internal tools 开发"):
+            self.assertFalse(excluded(title), title)
+
+    def test_left_out_posts_are_not_opened_again(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state/left_out.json"
+            outcomes = {"u1": ("Java 开发", "body"), "u2": ("求职 Java", Rejected("job seeker's post")),
+                        "u3": ("Python 开发", FetchError("timeout"))}
+            arguments = dict(known=lambda urls: set(), excluded_title=lambda title: False, errors=[])
+            first, memory = Board(outcomes), LeftOut(path, version="rules-1")
+            self.assertEqual(len(list(collect.new_postings(first, None, {}, left_out=memory, **arguments))), 1)
+            memory.save()
+            self.assertEqual(first.read_urls, ["u1", "u2", "u3"])
+            second = Board(outcomes)
+            list(collect.new_postings(second, None, {}, left_out=LeftOut(path, version="rules-1"), **arguments))
+            self.assertEqual(second.read_urls, ["u1", "u3"])  # A failed read is retried; a rejection is remembered.
+            # New rules or a month's age bring the post back for another look.
+            self.assertNotIn("u2", LeftOut(path, version="rules-2"))
+            self.assertIn("u2", LeftOut(path, version="rules-1", today=date.today() + timedelta(days=29)))
+            self.assertNotIn("u2", LeftOut(path, version="rules-1", today=date.today() + timedelta(days=31)))
+            path.write_text("not json")
+            self.assertEqual(LeftOut(path, version="rules-1").posts, {})
 
     def test_limit_and_access_errors(self):
         board = Board({"u1": ("Java", "body"), "u2": ("Python", "body")})
