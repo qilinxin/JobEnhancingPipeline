@@ -4,6 +4,10 @@ Generated from `core/releases.py`; edit that file and run `python -m core.releas
 
 ## 2.x: Community sources
 
+### 2.6 (2026-12-13): Requirements stated in the title
+
+- A requirement may quote the posting's title as well as its description, so a short post that names the role only in its title can be scored.
+
 ### 2.5 (2026-12-13): Several days in one list
 
 - Captured jobs can show one capture day or the 3 or 7 days up to it, with each job listed once.

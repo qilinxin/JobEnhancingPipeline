@@ -263,7 +263,8 @@ depth and computed item points in this column. The detail page renders a compact
 technologies by required depth and naming evidenced, partial and unverified skills.
 
 `prompts/resume_matching.md` defines depth interpretation; `scoring/requirements.py`
-validates quotes and calculates category-normalized points. Missing evidence means
+validates quotes and calculates category-normalized points. A requirement quote may
+come from the posting's title or its description. Missing evidence means
 that the current master needs confirmation, not that the applicant lacks experience.
 The current master remains the sole source of candidate claims.
 

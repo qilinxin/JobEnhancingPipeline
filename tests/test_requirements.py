@@ -30,6 +30,16 @@ class RequirementTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 calculate_requirements(items, "Java Kafka", "Java")
 
+    def test_requirement_may_quote_the_title(self):
+        items = [self.item("ICT BA", 3, 0), self.item("Java", 3, 3)]
+        with self.assertRaisesRegex(ValueError, "job title or description: ICT BA"):
+            calculate_requirements(items, "We build Java services.", "Java")
+        score, ledger, _ = calculate_requirements(items, "We build Java services.", "Java", "招ICT BA产品经理")
+        self.assertEqual(score, 50)
+        self.assertEqual(ledger["requirements"][0]["status"], "unverified")
+        with self.assertRaises(ValueError):
+            calculate_requirements([self.item("Kafka")], "Java", "Kafka", "Java Developer")
+
     def test_rendering_escapes_jd_and_resume(self):
         _, ledger, _ = calculate_requirements([self.item("<script>", 3, 3)], "<script>", "<script>")
         output = format_requirement_ledger(ledger)

@@ -11,6 +11,9 @@ SERIES = {
     "0": "Beta, before the AWS release",
 }
 RELEASES = (
+    {"version": "2.6", "date": "2026-12-13", "title": "Requirements stated in the title", "changes": (
+        "A requirement may quote the posting's title as well as its description, so a short post that names the role only in its title can be scored.",
+    )},
     {"version": "2.5", "date": "2026-12-13", "title": "Several days in one list", "changes": (
         "Captured jobs can show one capture day or the 3 or 7 days up to it, with each job listed once.",
         "The choice stays in place across capture dates, source languages and status changes.",

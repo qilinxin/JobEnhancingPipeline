@@ -35,7 +35,8 @@ def poster_experience_lines(description):
     return required
 
 
-def calculate_requirements(items, description, resume):
+def calculate_requirements(items, description, resume, title=""):
+    """Score the requirements. Each one quotes the posting, in its description or its title, and the resume master."""
     if not items:
         raise ValueError("No job requirements were returned.")
     poster_lines = poster_experience_lines(description)
@@ -58,8 +59,10 @@ def calculate_requirements(items, description, resume):
         if key in seen or not key[1]:
             raise ValueError("Empty or duplicate requirement.")
         seen.add(key)
-        if not normalized(item["jd_quote"]) or normalized(item["jd_quote"]) not in normalized(description):
-            raise ValueError(f"Requirement quote is not present in the job description: {item['name']}")
+        jd_quote = normalized(item["jd_quote"])
+        # Short community posts often state the role only in the title.
+        if not jd_quote or (jd_quote not in normalized(description) and jd_quote not in normalized(title or "")):
+            raise ValueError(f"Requirement quote is not present in the job title or description: {item['name']}")
         quote = normalized(item["resume_quote"])
         if evidence and (not quote or quote not in normalized(resume)):
             raise ValueError(f"Evidence quote is not present in the verified resume master: {item['name']}")

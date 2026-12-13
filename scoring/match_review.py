@@ -95,11 +95,11 @@ def earlier_assessment(row, scored, basis):
 
 def starting_point(earlier, row):
     """What an earlier assessment says about this text: the entries it can still quote, and the lines that are new."""
-    text = normalized(row["description"])
+    text, title = normalized(row["description"]), normalized(row["title"] or "")
     known = f" {' '.join(words(earlier['text']))} "
     lines = [line.strip() for line in row["description"].splitlines()]
     point = {"java_role": earlier["java_role"],
-             "requirements": [item for item in earlier["requirements"] if normalized(item["jd_quote"]) in text]}
+             "requirements": [item for item in earlier["requirements"] if normalized(item["jd_quote"]) in text or normalized(item["jd_quote"]) in title]}
     if new_lines := [line for line in lines if words(line) and f" {' '.join(words(line))} " not in known]:
         point["new_lines"] = new_lines
     return point
@@ -156,7 +156,7 @@ def score_run(run_id, *, rescore=False, capture_id=None, missing_breakdown=False
                 nonlocal saved
                 details = result["details"].strip()
                 try:
-                    score, ledger, breakdown = calculate_requirements(result["requirements"], row["description"], resume)
+                    score, ledger, breakdown = calculate_requirements(result["requirements"], row["description"], resume, row["title"])
                 except ValueError as error:
                     if review:
                         review_folder.mkdir(parents=True, exist_ok=True)
