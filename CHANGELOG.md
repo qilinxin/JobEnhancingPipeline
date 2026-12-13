@@ -4,6 +4,10 @@ Generated from `core/releases.py`; edit that file and run `python -m core.releas
 
 ## 2.x: Community sources
 
+### 2.3 (2026-12-13): Sources page
+
+- The administrator's Sources page lists every board with a link to its job listings.
+
 ### 2.2 (2026-12-13): Sources stored with each job
 
 - Each job stores its source, and the job_sources table gives every source its language.

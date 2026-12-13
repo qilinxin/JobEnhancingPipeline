@@ -410,3 +410,8 @@ progress.scoreline{appearance:none;display:block;width:100%;height:3px;border:0;
 .sourcegroups small{font-size:12px;padding:1px 5px;border-radius:4px;background:#e0e7e2;color:#77897d}
 .sourcegroups a[aria-current=page] small{background:#dceae1;color:#44735d}
 @media(max-width:720px){.sourcegroups{width:100%}.sourcegroups a{flex:1;justify-content:center;font-size:12px;padding:0 6px}}
+
+/* Sources page */
+.source-link{font-weight:650;color:var(--green);text-decoration:none}
+.source-link:hover{text-decoration:underline}
+.source-address{color:var(--muted)}

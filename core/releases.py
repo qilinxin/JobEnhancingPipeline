@@ -11,6 +11,9 @@ SERIES = {
     "0": "Beta, before the AWS release",
 }
 RELEASES = (
+    {"version": "2.3", "date": "2026-12-13", "title": "Sources page", "changes": (
+        "The administrator's Sources page lists every board with a link to its job listings.",
+    )},
     {"version": "2.2", "date": "2026-12-13", "title": "Sources stored with each job", "changes": (
         "Each job stores its source, and the job_sources table gives every source its language.",
         "Captured jobs reads that table to show the English or the Chinese boards.",

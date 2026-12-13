@@ -15,7 +15,7 @@ from psycopg import Error
 from psycopg.rows import dict_row
 
 from documents.files import DOCUMENT_TYPES, document_file
-from web import auth, releases, runs, visits
+from web import auth, releases, runs, sources, visits
 from web.sample_jobs import SAMPLES, sample_job, sample_rows
 from web.library_view import render_shell, render_library, source_group, CSS as LIBRARY_CSS, SCRIPT as LIBRARY_SCRIPT
 from storage.blacklist import set_blacklisted
@@ -138,7 +138,7 @@ def application_filename(row, kind, suffix, *, include_role=False):
 
 def layout(title, body, *, history="", active=None):
     active = active or {"Company filters": "companies", "Title filters": "titles", "Visitors": "visitors",
-                        "Pipeline runs": "runs"}.get(title, "jobs")
+                        "Pipeline runs": "runs", "Sources": "sources"}.get(title, "jobs")
     if active in {"companies", "titles"}:
         body = filter_tabs(active) + body
         title = "Filters"
@@ -579,6 +579,9 @@ class JobsHandler(BaseHTTPRequestHandler):
             elif target.path == "/runs":
                 with connect() as conn:
                     body = layout("Pipeline runs", runs.list_page(conn), history=detail_capture_history(conn))
+            elif target.path == "/sources":
+                with connect() as conn:
+                    body = layout("Sources", sources.page(conn), history=detail_capture_history(conn))
             elif run:
                 with connect() as conn:
                     body = runs.detail_page(conn, int(run[1]))

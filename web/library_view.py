@@ -17,6 +17,7 @@ SCRIPT = Path(__file__).with_name('library.js').read_text()
 def icon(name):
     paths = {
         'search': '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
+        'globe': '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
         'calendar': '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
         'briefcase': '<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12h18"/>',
         'list': '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
@@ -50,9 +51,10 @@ def render_shell(title, body, *, active='jobs', history='', script=False, guest=
         ('jobs', '/', 'Captured jobs', 'briefcase'),
         ('filters', '/blacklist', 'Filters', 'sliders'),
         ('runs', '/runs', 'Pipeline runs', 'activity'),
+        ('sources', '/sources', 'Sources', 'globe'),
         ('visitors', '/visitors', 'Visitors', 'list'),
     ):
-        if guest and key in {'runs', 'visitors'}:
+        if guest and key in {'runs', 'sources', 'visitors'}:
             continue
         classes = 'navitem active' if key == active else 'navitem'
         content = f'{icon(symbol)}<span>{label}</span>'

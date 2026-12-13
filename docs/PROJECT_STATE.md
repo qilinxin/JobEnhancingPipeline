@@ -88,8 +88,9 @@ Codex workers, document rendering and schedules remain on the host. See
 
 Postings from every board share `linkedin_jobs` and `linkedin_job_captures`. Each job has a
 `source` (`linkedin_jobs.source`), set by a trigger when the job is first stored. `job_sources`
-lists the sources with their `language` (`english` or `chinese`) and the hosts of each board; the
-Job Library joins it to show the English or the Chinese boards. A new board needs a row there
+lists the sources with their `language` (`english` or `chinese`), the hosts of each board and the
+`url` of its job listings; the Job Library joins it to show the English or the Chinese boards, and
+the administrator's Sources page at `/sources` links each board from it. A new board needs a row there
 before its postings can be stored. Each capture keeps the company and the location in their own
 columns: `company`, `location` and the derived `city`.
 

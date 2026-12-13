@@ -6,8 +6,11 @@ from pathlib import Path
 from collector.community.collect import HOSTS as COMMUNITY_HOSTS
 from collector.job_boards import HOSTS as BOARD_HOSTS
 from storage.metadata import posting_fields
+from datetime import datetime, timezone
+
 from storage.migrate import MIGRATIONS
-from web.library_view import SOURCE_GROUPS
+from web import sources
+from web.library_view import SOURCE_GROUPS, render_shell
 
 SQL = Path(__file__).resolve().parents[1] / "storage" / "sql"
 
@@ -33,7 +36,28 @@ class JobSourceTests(unittest.TestCase):
         self.assertEqual(len(hosts), len(set(hosts)))
 
     def test_the_migrations_are_registered_in_order(self):
-        self.assertEqual(MIGRATIONS[-2:], ("add_job_sources.sql", "split_posting_headers.sql"))
+        self.assertEqual(MIGRATIONS[-3:], ("add_job_sources.sql", "split_posting_headers.sql", "add_job_source_links.sql"))
+
+    def test_every_source_links_to_a_page_on_its_own_board(self):
+        links = dict(re.findall(r"WHEN '([^']+)' THEN '([^']+)'", (SQL / "add_job_source_links.sql").read_text(encoding="utf-8")))
+        seed = self.seed()
+        self.assertEqual(set(links), set(seed))
+        for name, url in links.items():
+            self.assertTrue(url.startswith("https://"))
+            self.assertIn(url.split("/")[2], seed[name][1])
+
+    def test_sources_page_links_each_board_and_is_kept_from_guests(self):
+        page = sources.render([
+            ("SEEK", "english", "https://www.seek.com.au/", 1056, datetime(2026, 12, 12, 3, tzinfo=timezone.utc)),
+            ("Oursteps", "chinese", "https://www.oursteps.com.au/bbs/forum.php?mod=forumdisplay&fid=140", 0, None),
+        ])
+        self.assertIn('<a class="source-link" href="https://www.seek.com.au/" target="_blank" rel="noopener">SEEK ↗</a>', page)
+        self.assertIn('href="https://www.oursteps.com.au/bbs/forum.php?mod=forumdisplay&amp;fid=140"', page)
+        self.assertIn('<td class="number">1056</td><td>12 Dec 2026</td>', page)
+        self.assertIn("<td>Chinese</td>", page)
+        self.assertIn("Nothing stored yet", page)
+        self.assertIn('href="/sources" aria-current="page"', render_shell("Sources", "", active="sources"))
+        self.assertNotIn('href="/sources"', render_shell("Captured jobs", "", guest=True))
 
     def test_a_posting_header_splits_into_company_and_location(self):
         short = {"title": "Engineer", "company": "Engineer \n\nAcme • Sydney, New South Wales, Australia (Hybrid)", "location": ""}
