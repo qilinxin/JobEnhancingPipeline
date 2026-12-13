@@ -11,6 +11,10 @@ SERIES = {
     "0": "Beta, before the AWS release",
 }
 RELEASES = (
+    {"version": "2.1", "date": "2026-12-13", "title": "English and Chinese source views", "changes": (
+        "Captured jobs can show every source, the English job boards or the Chinese community boards.",
+        "The choice stays in place across capture dates, search and status changes.",
+    )},
     {"version": "2.0", "date": "2026-12-13", "title": "Chinese community job boards", "changes": (
         "Yeeyi, FreeOZ, Oursteps and Sydney Today are pipeline sources next to LinkedIn, SEEK and Indeed.",
         "Only technology roles are captured. Job seekers' posts, training and placement advertisements and likely scams are left out.",

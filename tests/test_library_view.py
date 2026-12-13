@@ -34,6 +34,33 @@ class LibraryViewTests(unittest.TestCase):
         self.assertNotIn('class="fact',render_library([self.row()],[],date(2026,11,23)))
 
     @patch('web.library_view.document_file', return_value=None)
+    def test_the_list_splits_into_english_and_chinese_sources(self,_):
+        seek=self.row()
+        yeeyi=dict(self.row(),id=43,title='招聘 Java 开发',canonical_url='https://www.yeeyi.com/classified-advertisement/au/sydney/jobs/1/')
+        today=dict(self.row(),id=44,title='IT support招聘',canonical_url='https://www.sydneytoday.com/job_information/2')
+        dates=[{'day':date(2026,11,22),'total':3}]
+        everything=render_library([seek,yeeyi,today],dates,date(2026,11,23))
+        self.assertEqual(everything.count('<article class="jobrow"'),3)
+        self.assertIn('<a href="/?date=2026-11-23" title="Every source" aria-current=page>All <small>3</small></a>',everything)
+        self.assertIn('<a href="/?date=2026-11-23&amp;sources=english" title="English job boards">English <small>1</small></a>',everything)
+        self.assertIn('<a href="/?date=2026-11-23&amp;sources=chinese" title="Chinese community boards">Chinese <small>2</small></a>',everything)
+        chinese=render_library([seek,yeeyi,today],dates,date(2026,11,23),sources_shown='chinese')
+        self.assertEqual(chinese.count('<article class="jobrow"'),2)
+        self.assertNotIn('data-source="SEEK"',chinese)
+        self.assertIn('sources=chinese" title="Chinese community boards" aria-current=page>Chinese <small>2</small></a>',chinese)
+        self.assertIn('<strong>2</strong><span>roles</span>',chinese)
+        self.assertIn('<option>Yeeyi</option>',chinese)
+        self.assertNotIn('<option>SEEK</option>',chinese)
+        # Date links, the search form and the status forms stay in the chosen group.
+        self.assertIn('href="/?date=2026-11-22&amp;sources=chinese"',chinese)
+        self.assertEqual(chinese.count('<input type="hidden" name="sources" value="chinese">'),5)
+        english=render_library([seek,yeeyi,today],dates,date(2026,11,23),sources_shown='english',keyword='Java')
+        self.assertEqual(english.count('<article class="jobrow"'),1)
+        self.assertIn('<a href="/?q=Java&amp;sources=chinese" title="Chinese community boards">Chinese <small>2</small></a>',english)
+        self.assertEqual(render_library([seek,yeeyi],dates,date(2026,11,23),sources_shown='<x>').count('<article class="jobrow"'),2)
+        self.assertNotIn('sourcegroups',render_library([dict(seek,sample_slug='a')],[],date(2026,11,23),demo=True,sources_shown='chinese'))
+
+    @patch('web.library_view.document_file', return_value=None)
     def test_empty_view_and_actual_status(self,_):
         result=render_library([],[],date(2026,11,23))
         self.assertIn('No jobs match this view',result)

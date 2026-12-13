@@ -34,6 +34,25 @@ def safe(value):
     return escape(str(value)) if value is not None else ''
 
 
+# The list can show one language's boards: the English job boards or the Chinese community boards.
+SOURCE_GROUPS = {'english': ('English', 'English job boards'), 'chinese': ('Chinese', 'Chinese community boards')}
+ENGLISH_SOURCES = ('SEEK', 'LinkedIn', 'Indeed')
+
+
+def source_group(value):
+    """The group a request names, or '' for every source."""
+    return value if value in SOURCE_GROUPS else ''
+
+
+def posting_source(row):
+    url = row.get('canonical_url', '')
+    return 'Indeed' if url.startswith('urn:manual:indeed:') else source_for_url(url) or 'LinkedIn'
+
+
+def group_of(source):
+    return 'chinese' if source in COMMUNITY_LABELS.values() else 'english'
+
+
 def render_shell(title, body, *, active='jobs', history='', script=False, guest=False):
     if active in {'companies', 'titles'}:
         active = 'filters'
@@ -70,11 +89,20 @@ def render_shell(title, body, *, active='jobs', history='', script=False, guest=
 <div class="shell"><header class="topbar"><div class="breadcrumb"><a href="/">Workspace</a><span>/</span><strong>{safe(title)}</strong></div><a href="/" class="mobilebrand"><span class="brandmark">JL</span>Job Library</a><div class="topbar-session">{version}<span class="workspace-label">{workspace_label}</span><!-- session-controls --></div></header>{mobile_nav}<main>{body}</main></div></body></html>'''
 
 
-def render_library(rows, dates, day, *, show_applied=False, show_excluded=False, keyword='', guest=False, samples=(), demo=False, history_override=None):
-    def view_url(view='', capture_day=day):
+def render_library(rows, dates, day, *, show_applied=False, show_excluded=False, keyword='', guest=False, samples=(), demo=False, history_override=None, sources_shown=''):
+    sources_shown = '' if demo else source_group(sources_shown)
+
+    def view_url(view='', capture_day=day, group=None):
         query = {'date': capture_day.isoformat()}
         if view: query[view] = '1'
+        if group := sources_shown if group is None else group: query['sources'] = group
         return '/?' + urlencode(query)
+
+    # Each group's count covers the whole view, so the switch shows what the other group holds.
+    group_counts = Counter() if demo else Counter(group_of(posting_source(row)) for row in rows)
+    all_rows = len(rows)
+    if sources_shown:
+        rows = [row for row in rows if group_of(posting_source(row)) == sources_shown]
 
     read_only = guest or demo
     current = 'excluded' if show_excluded else 'applied' if show_applied else ''
@@ -100,7 +128,7 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
             company = initials[:1] or '—'
             initials = company
         url = row.get('canonical_url', '')
-        source = 'Sample' if demo else 'Indeed' if url.startswith('urn:manual:indeed:') else source_for_url(url) or 'LinkedIn'
+        source = 'Sample' if demo else posting_source(row)
         sources[source] += 1
         score = row['display_score']
         score_number = float(score) if score is not None else -1
@@ -133,6 +161,8 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
             marked = row[f'{status}_at'] is not None
             label = ('Undo applied' if marked else 'Mark applied') if status == 'applied' else ('Restore' if marked else 'Exclude')
             search_field = f'<input type="hidden" name="q" value="{safe(keyword)}">' if keyword else ''
+            if sources_shown:
+                search_field += f'<input type="hidden" name="sources" value="{sources_shown}">'
             forms.append(f'<form action="/{status}" method="post"><input type="hidden" name="capture_id" value="{row["id"]}">{search_field}<button name="action" value="{ "unmark" if marked else "mark"}" aria-label="{safe(label)}: {safe(row["title"])}">{label}</button></form>')
         cards.append(f'''<article class="jobrow" data-source="{safe(source)}" data-score="{score_number}">
 <div class="jobmain"><div class="companyicon" aria-hidden="true">{safe(initials)}</div><div class="jobinfo">
@@ -161,18 +191,31 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
     stats = ''.join(f'<div class="stat{kind}"><strong>{count}</strong><span>{label}</span></div>' for count, label, kind in counts)
     if len(sources) > 1:
         stats += '<div class="stat"><span>' + ' · '.join(f'{safe(name)} {count}' for name, count in sources.most_common()) + '</span></div>'
-    community_sources = ''.join(f'<option>{safe(label)}</option>' for label in COMMUNITY_LABELS.values())
+    source_names = {'english': ENGLISH_SOURCES, 'chinese': tuple(COMMUNITY_LABELS.values())}.get(
+        sources_shown, (*ENGLISH_SOURCES, *COMMUNITY_LABELS.values()))
+    source_options = ''.join(f'<option>{safe(name)}</option>' for name in source_names)
+
+    def group_url(group):
+        if keyword:
+            return '/?' + urlencode({'q': keyword, **({'sources': group} if group else {})})
+        return view_url(current, group=group)
+    groups = '' if demo else '<nav class="sourcegroups" aria-label="Source language">' + ''.join(
+        f'<a href="{safe(group_url(group))}" title="{hint}"{" aria-current=page" if group == sources_shown else ""}>{label} <small>{count}</small></a>'
+        for group, (label, hint), count in (('', ('All', 'Every source'), all_rows),
+                                            *((group, names, group_counts[group]) for group, names in SOURCE_GROUPS.items()))
+    ) + '</nav>'
+    group_field = f'<input type="hidden" name="sources" value="{sources_shown}">' if sources_shown else ''
     subtitle = '<p class="subtitle">Explore five original roles and open each card for its scoring breakdown.</p>' if demo else ''
     body = f'''<div class="heading summary"><div class="headline"><h1>{heading}</h1><span class="daylabel">{date_label}</span></div><div class="stats">{stats}</div></div>{subtitle}
 <div class="mobilehistory"><label for="captureDate" class="searchlabel">Capture date</label><select id="captureDate">{''.join(date_options)}</select></div>
-<div class="toolbar"><form class="job-search" method="get" action="/" role="search"><label class="search"><span class="searchlabel">Search all capture dates</span>{icon('search')}<input name="q" type="search" maxlength="200" value="{safe(keyword)}" placeholder="Search all dates: title, company or technology…"></label><button class="searchbutton">Search</button></form><select id="source" class="select" aria-label="Filter source"><option value="all">All sources</option><option>SEEK</option><option>LinkedIn</option><option>Indeed</option>{community_sources}</select><select id="minimum" class="select" aria-label="Minimum match score"><option value="-1">Any score</option><option value="75">75+ matches</option><option value="85">85+ matches</option></select><div class="viewtoggle" aria-label="List density"><button id="comfortable" aria-label="Comfortable layout" aria-pressed="true">{icon('grid')}</button><button id="compact" aria-label="Compact layout" aria-pressed="false">{icon('list')}</button></div></div>{clear}
+<div class="toolbar"><form class="job-search" method="get" action="/" role="search"><label class="search"><span class="searchlabel">Search all capture dates</span>{icon('search')}<input name="q" type="search" maxlength="200" value="{safe(keyword)}" placeholder="Search all dates: title, company or technology…"></label>{group_field}<button class="searchbutton">Search</button></form>{groups}<select id="source" class="select" aria-label="Filter source"><option value="all">All sources</option>{source_options}</select><select id="minimum" class="select" aria-label="Minimum match score"><option value="-1">Any score</option><option value="75">75+ matches</option><option value="85">85+ matches</option></select><div class="viewtoggle" aria-label="List density"><button id="comfortable" aria-label="Comfortable layout" aria-pressed="true">{icon('grid')}</button><button id="compact" aria-label="Compact layout" aria-pressed="false">{icon('list')}</button></div></div>{clear}
 <nav class="tabsbar" aria-label="Job status">{navigation[0]}<button class="tab" id="shortlist" aria-pressed="false">75+ matches <small>{strong}</small></button>{''.join(navigation[1:])}<span class="sort">Sorted by <strong>best match ↓</strong></span></nav>
 <div class="listmeta"><strong id="showing">{len(rows)} opportunities</strong><span class="local-filter-note">Source and score filters apply to this view</span></div><section class="list" aria-label="Job list">{''.join(cards)}{empty}<p class="empty" id="filteredEmpty" hidden>No jobs match these filters. Try another source or match score.</p></section><footer class="footer"><span class="hint">{date_label}</span><button class="reset" id="resetFilters">Reset filters</button></footer>'''
     if demo:
         body = (body.replace('action="/" role="search"', 'action="/sample" role="search"')
                 .replace('Search all dates: title, company or technology…', 'Search sample roles…')
                 .replace('Search all capture dates', 'Search sample roles')
-                .replace('<option>SEEK</option><option>LinkedIn</option><option>Indeed</option>' + community_sources, '<option>Sample</option>')
+                .replace(source_options, '<option>Sample</option>')
                 .replace('Documents not generated', 'Illustrative role'))
     history = ''.join(links) if history_override is None else history_override
     if guest:

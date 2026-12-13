@@ -17,7 +17,7 @@ from psycopg.rows import dict_row
 from documents.files import DOCUMENT_TYPES, document_file
 from web import auth, releases, runs, visits
 from web.sample_jobs import SAMPLES, sample_job, sample_rows
-from web.library_view import render_shell, render_library, CSS as LIBRARY_CSS, SCRIPT as LIBRARY_SCRIPT
+from web.library_view import render_shell, render_library, source_group, CSS as LIBRARY_CSS, SCRIPT as LIBRARY_SCRIPT
 from collector.job_boards import source_for_url
 from storage.blacklist import set_blacklisted
 from storage.metadata import level_label, pay_label, posting_fields
@@ -233,7 +233,8 @@ def status_buttons(row, *, keyword=""):
     return f'<div class="status-buttons">{"".join(buttons)}</div>'
 
 
-def list_jobs(conn, selected_date, *, show_applied=False, show_excluded=False, keyword="", guest=False, samples=()):
+def list_jobs(conn, selected_date, *, show_applied=False, show_excluded=False, keyword="", guest=False, samples=(),
+              sources_shown=""):
     status_filter = (
         "j.excluded_at IS NOT NULL" if show_excluded else
         f"j.excluded_at IS NULL AND (j.applied_at IS NOT NULL) = %s AND {VISIBLE_CAPTURES}"
@@ -280,8 +281,8 @@ def list_jobs(conn, selected_date, *, show_applied=False, show_excluded=False, k
             job_params,
         )
         rows = cur.fetchall()
-    return render_library(rows, dates, day, show_applied=show_applied,
-                          show_excluded=show_excluded, keyword=keyword, guest=guest, samples=samples)
+    return render_library(rows, dates, day, show_applied=show_applied, show_excluded=show_excluded,
+                          keyword=keyword, guest=guest, samples=samples, sources_shown=sources_shown)
 
 
 def detail_capture_history(conn, selected_day=None):
@@ -553,6 +554,7 @@ class JobsHandler(BaseHTTPRequestHandler):
                     body = list_jobs(conn, selected_date, show_applied=not guest and not keyword and query.get("applied") == ["1"],
                                      show_excluded=not guest and not keyword and query.get("excluded") == ["1"],
                                      keyword=keyword, guest=guest,
+                                     sources_shown=query.get("sources", [""])[0],
                                      samples=[(kind, label) for kind, label in DOCUMENTS.items()
                                               if guest and self.sample_path(kind)])
             elif target.path == "/blacklist":
@@ -723,6 +725,8 @@ class JobsHandler(BaseHTTPRequestHandler):
                         redirect = "/?" + urlencode({"q": keyword})
                     elif action == "unmark":
                         redirect += "&excluded=1" if status_column == "excluded_at" else "&applied=1"
+                    if group := source_group(form.get("sources", [""])[0]):
+                        redirect += "&sources=" + group
         except ValueError as exc:
             self.respond(HTTPStatus.BAD_REQUEST, layout("Invalid request", f"<p>{html(exc)}</p>"))
             return

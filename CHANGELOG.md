@@ -4,6 +4,11 @@ Generated from `core/releases.py`; edit that file and run `python -m core.releas
 
 ## 2.x: Community sources
 
+### 2.1 (2026-12-13): English and Chinese source views
+
+- Captured jobs can show every source, the English job boards or the Chinese community boards.
+- The choice stays in place across capture dates, search and status changes.
+
 ### 2.0 (2026-12-13): Chinese community job boards
 
 - Yeeyi, FreeOZ, Oursteps and Sydney Today are pipeline sources next to LinkedIn, SEEK and Indeed.
