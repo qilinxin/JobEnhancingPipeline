@@ -1,0 +1,90 @@
+# Changelog
+
+Generated from `core/releases.py`; edit that file and run `python -m core.releases > CHANGELOG.md`.
+
+## 2.x: Community sources
+
+### 2.0 (2026-12-13): Chinese community job boards
+
+- Yeeyi, FreeOZ, Oursteps and Sydney Today are pipeline sources next to LinkedIn, SEEK and Indeed.
+- Only technology roles are captured. Job seekers' posts, training and placement advertisements and likely scams are left out.
+- Each community posting ends with a Listing details block that holds its pay, visa requirement and contact details.
+- The reader follows each site's robots.txt, spaces its requests and does not open a stored or rejected post again.
+- The Job Library shows its version and these release notes.
+
+## 1.x: After the AWS release
+
+### 1.5 (2026-12-12): Permanent work rights
+
+- Postings that require permanent work rights carry the citizenship or PR flag.
+- The host database is documented as the primary.
+
+### 1.4 (2026-12-06): Custom domain and two daily runs
+
+- The HTTPS stack can serve a custom domain.
+- The scheduled pipeline runs at 07:00 and 13:30 Sydney time.
+
+### 1.3 (2026-12-04): Steadier scoring and posting flags
+
+- Java counts as core whenever a posting accepts it or its title names it.
+- One posting text keeps one assessment, shared between listings that match 95% of their sentences.
+- Citizenship or PR postings are flagged instead of scored zero, and cards show pay and level.
+
+### 1.2 (2026-12-02): Pipeline run pages
+
+- The Job Library lists every pipeline run with its stages, sources and saved jobs.
+- A role can be left out of documents for the employers the resume master names.
+
+### 1.1 (2026-11-30): Run records and model providers
+
+- Every pipeline run is recorded in the database.
+- Model calls run through Codex, Claude or a chat session.
+- A task refreshes the AWS job data from the host database.
+
+### 1.0 (2026-11-29): AWS release
+
+- The Job Library is released on AWS Fargate behind CloudFront, with a guest preview of sample roles.
+- Build and runtime prompts are documented for each module.
+
+## 0.x: Beta, before the AWS release
+
+### 0.7 (2026-11-29): Release preparation
+
+- Project packages import in one direction, and one command prepares the host.
+- An administrator page shows guest visitor statistics.
+- Migrations can be repeated on a managed database.
+
+### 0.6 (2026-11-27): Technical-fit scoring and checked documents
+
+- Scoring gives priority to technical fit and penalises substitute stacks and core gaps.
+- The scheduler can run the pipeline on the host.
+- Document rendering is selected and verified before plans are requested.
+
+### 0.5 (2026-11-24): Workers, sign-in and AWS templates
+
+- The pipeline runs in container workers on a daily schedule.
+- The Job Library has administrator and guest access, with scored sample roles and sample documents.
+- CloudFormation templates define the AWS network, database, worker and web service.
+
+### 0.4 (2026-11-23): New Job Library and auditable scores
+
+- The Job Library uses the approved Captured jobs layout.
+- Collection, scoring and documents form one modular pipeline.
+- Match scores are stored and shown with requirement-level evidence.
+- A Docker Compose stack runs the web app and database.
+
+### 0.3 (2026-11-21): Resume master and screening
+
+- Matching and application guidance use the resume master.
+- Equivalent postings from different job boards are recognised as one.
+- Security clearance and citizenship or PR requirements are screened.
+
+### 0.2 (2026-11-13): More boards and document guidelines
+
+- SEEK and Indeed are collected next to LinkedIn, with full SEEK pagination.
+- Matching weighs Java alignment and skill depth.
+- Resume and cover letter guidelines are defined, and jobs can be excluded or marked applied.
+
+### 0.1 (2026-11-11): First build
+
+- LinkedIn collection and a local Job Library.

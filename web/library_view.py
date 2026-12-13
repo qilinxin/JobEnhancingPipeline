@@ -7,6 +7,7 @@ from urllib.parse import urlencode
 
 from collector.community.collect import LABELS as COMMUNITY_LABELS
 from collector.job_boards import source_for_url
+from core.releases import VERSION
 from documents.files import document_file
 from storage.metadata import level_label, pay_label, posting_fields
 from storage.visibility import SYDNEY
@@ -24,6 +25,7 @@ def icon(name):
         'grid': '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
         'sliders': '<path d="M3 6h18M3 12h18M3 18h18M8 3v6M16 9v6M9 15v6"/>',
         'activity': '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+        'tag': '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><path d="M7.5 7.5h.01"/>',
     }
     return f'<svg viewBox="0 0 24 24" aria-hidden="true">{paths[name]}</svg>'
 
@@ -61,9 +63,11 @@ def render_shell(title, body, *, active='jobs', history='', script=False, guest=
     if guest:
         mobile_nav = ''
     workspace_label = 'Guest preview' if guest else 'Personal workspace'
+    version = (f'<a class="version-link" href="/releases" title="Release notes for version {VERSION}" '
+               f'aria-label="Version {VERSION}: open the release notes">{icon("tag")}<span>v{VERSION}</span></a>')
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{safe(title)} · Job Library</title><link rel="stylesheet" href="/library.css">{scripts}</head><body>
 <aside class="sidebar"><a href="/" class="brand"><span class="brandmark">JL</span>Job Library</a>{navigation}{history}<div class="sidebarfooter">{footer}</div></aside>
-<div class="shell"><header class="topbar"><div class="breadcrumb"><a href="/">Workspace</a><span>/</span><strong>{safe(title)}</strong></div><a href="/" class="mobilebrand"><span class="brandmark">JL</span>Job Library</a><div class="topbar-session"><span class="workspace-label">{workspace_label}</span><!-- session-controls --></div></header>{mobile_nav}<main>{body}</main></div></body></html>'''
+<div class="shell"><header class="topbar"><div class="breadcrumb"><a href="/">Workspace</a><span>/</span><strong>{safe(title)}</strong></div><a href="/" class="mobilebrand"><span class="brandmark">JL</span>Job Library</a><div class="topbar-session">{version}<span class="workspace-label">{workspace_label}</span><!-- session-controls --></div></header>{mobile_nav}<main>{body}</main></div></body></html>'''
 
 
 def render_library(rows, dates, day, *, show_applied=False, show_excluded=False, keyword='', guest=False, samples=(), demo=False, history_override=None):

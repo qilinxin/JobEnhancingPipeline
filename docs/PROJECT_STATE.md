@@ -19,6 +19,15 @@
 - `web/library_view.py` and `web/library.css`: shared visual shell and styling for
   list, detail, filters and error pages. Use the same components for new pages.
 
+## Versions
+
+`core/releases.py` holds the version history; its first entry is the running version. The Job Library
+shows that version in its header and links it to the release notes at `/releases`. `CHANGELOG.md` is
+generated from the same file with `python -m core.releases > CHANGELOG.md`, and each release has a Git
+tag such as `v2.0`. Numbering: 0.x is the beta before the AWS release, 1.x the changes after it, and
+2.0 adds the community job boards. Give a large change a new major version and a smaller one the next
+minor version.
+
 ## Local backups
 
 Run `venv/bin/python -m storage.export_policy` after changing database filters to

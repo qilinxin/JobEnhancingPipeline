@@ -1,0 +1,101 @@
+"""Version history of the pipeline. The newest release comes first and is the running version.
+
+Numbering: 0.x covers the beta before the AWS release, 1.x the changes after it,
+and 2.x begins with the community job boards. Add a release at the top, then refresh
+CHANGELOG.md with `python -m core.releases > CHANGELOG.md`.
+"""
+
+SERIES = {
+    "2": "Community sources",
+    "1": "After the AWS release",
+    "0": "Beta, before the AWS release",
+}
+RELEASES = (
+    {"version": "2.0", "date": "2026-12-13", "title": "Chinese community job boards", "changes": (
+        "Yeeyi, FreeOZ, Oursteps and Sydney Today are pipeline sources next to LinkedIn, SEEK and Indeed.",
+        "Only technology roles are captured. Job seekers' posts, training and placement advertisements and likely scams are left out.",
+        "Each community posting ends with a Listing details block that holds its pay, visa requirement and contact details.",
+        "The reader follows each site's robots.txt, spaces its requests and does not open a stored or rejected post again.",
+        "The Job Library shows its version and these release notes.",
+    )},
+    {"version": "1.5", "date": "2026-12-12", "title": "Permanent work rights", "changes": (
+        "Postings that require permanent work rights carry the citizenship or PR flag.",
+        "The host database is documented as the primary.",
+    )},
+    {"version": "1.4", "date": "2026-12-06", "title": "Custom domain and two daily runs", "changes": (
+        "The HTTPS stack can serve a custom domain.",
+        "The scheduled pipeline runs at 07:00 and 13:30 Sydney time.",
+    )},
+    {"version": "1.3", "date": "2026-12-04", "title": "Steadier scoring and posting flags", "changes": (
+        "Java counts as core whenever a posting accepts it or its title names it.",
+        "One posting text keeps one assessment, shared between listings that match 95% of their sentences.",
+        "Citizenship or PR postings are flagged instead of scored zero, and cards show pay and level.",
+    )},
+    {"version": "1.2", "date": "2026-12-02", "title": "Pipeline run pages", "changes": (
+        "The Job Library lists every pipeline run with its stages, sources and saved jobs.",
+        "A role can be left out of documents for the employers the resume master names.",
+    )},
+    {"version": "1.1", "date": "2026-11-30", "title": "Run records and model providers", "changes": (
+        "Every pipeline run is recorded in the database.",
+        "Model calls run through Codex, Claude or a chat session.",
+        "A task refreshes the AWS job data from the host database.",
+    )},
+    {"version": "1.0", "date": "2026-11-29", "title": "AWS release", "changes": (
+        "The Job Library is released on AWS Fargate behind CloudFront, with a guest preview of sample roles.",
+        "Build and runtime prompts are documented for each module.",
+    )},
+    {"version": "0.7", "date": "2026-11-29", "title": "Release preparation", "changes": (
+        "Project packages import in one direction, and one command prepares the host.",
+        "An administrator page shows guest visitor statistics.",
+        "Migrations can be repeated on a managed database.",
+    )},
+    {"version": "0.6", "date": "2026-11-27", "title": "Technical-fit scoring and checked documents", "changes": (
+        "Scoring gives priority to technical fit and penalises substitute stacks and core gaps.",
+        "The scheduler can run the pipeline on the host.",
+        "Document rendering is selected and verified before plans are requested.",
+    )},
+    {"version": "0.5", "date": "2026-11-24", "title": "Workers, sign-in and AWS templates", "changes": (
+        "The pipeline runs in container workers on a daily schedule.",
+        "The Job Library has administrator and guest access, with scored sample roles and sample documents.",
+        "CloudFormation templates define the AWS network, database, worker and web service.",
+    )},
+    {"version": "0.4", "date": "2026-11-23", "title": "New Job Library and auditable scores", "changes": (
+        "The Job Library uses the approved Captured jobs layout.",
+        "Collection, scoring and documents form one modular pipeline.",
+        "Match scores are stored and shown with requirement-level evidence.",
+        "A Docker Compose stack runs the web app and database.",
+    )},
+    {"version": "0.3", "date": "2026-11-21", "title": "Resume master and screening", "changes": (
+        "Matching and application guidance use the resume master.",
+        "Equivalent postings from different job boards are recognised as one.",
+        "Security clearance and citizenship or PR requirements are screened.",
+    )},
+    {"version": "0.2", "date": "2026-11-13", "title": "More boards and document guidelines", "changes": (
+        "SEEK and Indeed are collected next to LinkedIn, with full SEEK pagination.",
+        "Matching weighs Java alignment and skill depth.",
+        "Resume and cover letter guidelines are defined, and jobs can be excluded or marked applied.",
+    )},
+    {"version": "0.1", "date": "2026-11-11", "title": "First build", "changes": (
+        "LinkedIn collection and a local Job Library.",
+    )},
+)
+VERSION = RELEASES[0]["version"]
+
+
+def changelog():
+    """The release history as Markdown, for CHANGELOG.md."""
+    lines = ["# Changelog", "",
+             "Generated from `core/releases.py`; edit that file and run `python -m core.releases > CHANGELOG.md`."]
+    series = None
+    for release in RELEASES:
+        major = release["version"].split(".")[0]
+        if major != series:
+            series = major
+            lines += ["", f"## {major}.x: {SERIES[major]}"]
+        lines += ["", f"### {release['version']} ({release['date']}): {release['title']}", ""]
+        lines += [f"- {change}" for change in release["changes"]]
+    return "\n".join(lines) + "\n"
+
+
+if __name__ == "__main__":
+    print(changelog(), end="")

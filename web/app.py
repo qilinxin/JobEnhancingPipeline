@@ -15,7 +15,7 @@ from psycopg import Error
 from psycopg.rows import dict_row
 
 from documents.files import DOCUMENT_TYPES, document_file
-from web import auth, runs, visits
+from web import auth, releases, runs, visits
 from web.sample_jobs import SAMPLES, sample_job, sample_rows
 from web.library_view import render_shell, render_library, CSS as LIBRARY_CSS, SCRIPT as LIBRARY_SCRIPT
 from collector.job_boards import source_for_url
@@ -532,7 +532,7 @@ class JobsHandler(BaseHTTPRequestHandler):
                     "<!-- session-controls -->", f'<div class="session-controls">{auth.LOGOUT}</div>'
                 ))
                 return
-            if guest and (target.path not in {"/", "/title-blacklist"} or "portfolio:read" not in permissions):
+            if guest and (target.path not in {"/", "/title-blacklist", "/releases"} or "portfolio:read" not in permissions):
                 self.respond(HTTPStatus.FORBIDDEN, auth.frame("Access denied", "<h1>Access denied</h1>"))
                 return
             if target.path == "/":
@@ -561,6 +561,10 @@ class JobsHandler(BaseHTTPRequestHandler):
             elif target.path == "/title-blacklist":
                 with connect() as conn:
                     body = title_blacklist(conn, guest=guest)
+            elif target.path == "/releases":
+                with connect() as conn:
+                    body = render_shell("Release notes", f'<div class="workspace-page">{releases.page()}</div>',
+                                        active="releases", history=detail_capture_history(conn), guest=guest)
             elif target.path == "/visitors":
                 with connect() as conn:
                     body = layout("Visitors", visits.page(conn, SYDNEY.key), history=detail_capture_history(conn))

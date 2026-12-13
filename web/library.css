@@ -389,3 +389,14 @@ progress.scoreline{appearance:none;display:block;width:100%;height:3px;border:0;
 .summary .stat strong{font-size:16px}
 .summary .stat span{display:inline;margin:0;font-size:11px}
 .summary .stats{gap:3px 14px}}
+
+/* Version label in the header and the release notes it opens. */
+.version-link{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border:1px solid #d9e2dc;border-radius:999px;background:#f4f7f5;color:#557b64;font-size:12px;font-weight:650;line-height:1.5;white-space:nowrap;text-decoration:none}
+.version-link:hover,.version-link:focus-visible{border-color:#b9d1c2;background:#edf6f0;color:#1d6352}
+.version-link svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.release{padding:14px 0;border-bottom:1px solid var(--line)}
+.release h3{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin:0 0 8px;font-size:15px;font-weight:650}
+.release-version{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid #d9e2dc;background:#f4f7f5;color:#5d6f66}
+.release-version.current{border-color:#cfe3d7;background:#edf6f0;color:#1d6352}
+.release-date{margin-left:auto;font-size:13px;font-weight:400;color:#8b9890}
+.release ul{margin:0;padding-left:20px;color:var(--muted);font-size:14px;line-height:1.7}
