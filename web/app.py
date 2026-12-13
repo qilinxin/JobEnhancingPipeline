@@ -17,7 +17,7 @@ from psycopg.rows import dict_row
 from documents.files import DOCUMENT_TYPES, document_file
 from web import auth, releases, runs, sources, visits
 from web.sample_jobs import SAMPLES, sample_job, sample_rows
-from web.library_view import render_shell, render_library, source_group, admin_tabs, page_tabs, CSS as LIBRARY_CSS, SCRIPT as LIBRARY_SCRIPT
+from web.library_view import render_shell, render_library, source_group, day_range, admin_tabs, page_tabs, CSS as LIBRARY_CSS, SCRIPT as LIBRARY_SCRIPT
 from storage.blacklist import set_blacklisted
 from storage.metadata import level_label, pay_label, posting_fields
 from storage.postgres import connect
@@ -227,7 +227,7 @@ def status_buttons(row, *, keyword=""):
 
 
 def list_jobs(conn, selected_date, *, show_applied=False, show_excluded=False, keyword="", guest=False, samples=(),
-              sources_shown=""):
+              sources_shown="", days=1):
     status_filter = (
         "j.excluded_at IS NOT NULL" if show_excluded else
         f"j.excluded_at IS NULL AND (j.applied_at IS NOT NULL) = %s AND {VISIBLE_CAPTURES}"
@@ -254,8 +254,9 @@ def list_jobs(conn, selected_date, *, show_applied=False, show_excluded=False, k
                     array_to_string(c.key_technologies, ' '), c.description)), lower(%s)) > 0"""
             job_params = (keyword,)
         else:
-            start = datetime.combine(day, time.min, tzinfo=SYDNEY)
-            end = start + timedelta(days=1)
+            days = day_range(days)
+            start = datetime.combine(day - timedelta(days=days - 1), time.min, tzinfo=SYDNEY)
+            end = datetime.combine(day + timedelta(days=1), time.min, tzinfo=SYDNEY)
             job_filter = f"c.captured_at >= %s AND c.captured_at < %s AND {status_filter}"
             job_params = (start, end, *status_params)
         # public.job_sources says which language each source belongs to.
@@ -286,7 +287,7 @@ def list_jobs(conn, selected_date, *, show_applied=False, show_excluded=False, k
         sources = [(row["name"], row["language"]) for row in cur.fetchall()]
     return render_library(rows, dates, day, show_applied=show_applied, show_excluded=show_excluded,
                           keyword=keyword, guest=guest, samples=samples, sources_shown=language,
-                          sources=sources, source_counts=source_counts)
+                          sources=sources, source_counts=source_counts, days=days)
 
 
 def detail_capture_history(conn, selected_day=None):
@@ -555,6 +556,7 @@ class JobsHandler(BaseHTTPRequestHandler):
                                      show_excluded=not guest and not keyword and query.get("excluded") == ["1"],
                                      keyword=keyword, guest=guest,
                                      sources_shown=query.get("sources", [""])[0],
+                                     days=query.get("days", [""])[0],
                                      samples=[(kind, label) for kind, label in DOCUMENTS.items()
                                               if guest and self.sample_path(kind)])
             elif target.path == "/blacklist":
@@ -724,6 +726,9 @@ class JobsHandler(BaseHTTPRequestHandler):
                         return
                     captured_at, = capture
                     redirect = f"/?date={captured_at.astimezone(SYDNEY).date().isoformat()}"
+                    # A view of several days returns to the same days, not to the capture's own day.
+                    if (days := day_range(form.get("days", [""])[0])) > 1:
+                        redirect = f"/?date={date.fromisoformat(form.get('date', [''])[0]).isoformat()}&days={days}"
                     if keyword := form.get("q", [""])[0]:
                         redirect = "/?" + urlencode({"q": keyword})
                     elif action == "unmark":

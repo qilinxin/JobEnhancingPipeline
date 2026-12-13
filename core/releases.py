@@ -11,6 +11,10 @@ SERIES = {
     "0": "Beta, before the AWS release",
 }
 RELEASES = (
+    {"version": "2.5", "date": "2026-12-13", "title": "Several days in one list", "changes": (
+        "Captured jobs can show one capture day or the 3 or 7 days up to it, with each job listed once.",
+        "The choice stays in place across capture dates, source languages and status changes.",
+    )},
     {"version": "2.4", "date": "2026-12-13", "title": "Shorter sidebar", "changes": (
         "Pipeline runs, Sources and Visitors share one Admin entry and switch by tabs on the page.",
         "The sidebar no longer repeats the board links that the Sources page holds.",

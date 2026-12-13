@@ -4,6 +4,11 @@ Generated from `core/releases.py`; edit that file and run `python -m core.releas
 
 ## 2.x: Community sources
 
+### 2.5 (2026-12-13): Several days in one list
+
+- Captured jobs can show one capture day or the 3 or 7 days up to it, with each job listed once.
+- The choice stays in place across capture dates, source languages and status changes.
+
 ### 2.4 (2026-12-13): Shorter sidebar
 
 - Pipeline runs, Sources and Visitors share one Admin entry and switch by tabs on the page.

@@ -3,6 +3,7 @@ import unittest
 from datetime import date,datetime,timezone
 from decimal import Decimal
 from unittest.mock import patch
+from storage.visibility import SYDNEY
 from web.library_view import render_library
 
 
@@ -66,6 +67,30 @@ class LibraryViewTests(unittest.TestCase):
         sample=render_library([dict(seek,sample_slug='a')],[],date(2026,11,23),demo=True,sources_shown='chinese')
         self.assertNotIn('sourcegroups',sample)
         self.assertIn('<option>Sample</option>',sample)
+
+    @patch('web.library_view.document_file', return_value=None)
+    def test_the_list_can_cover_the_last_three_or_seven_days(self,_):
+        dates=[{'day':date(2026,12,day),'total':2} for day in (13,12,7,6)]
+        single=render_library([self.row()],dates,date(2026,12,13))
+        self.assertIn('<span class="daylabel">Sunday, 13 December 2026</span>',single)
+        self.assertIn('<a href="/?date=2026-12-13" title="This capture day" aria-current=page>1 day</a>',single)
+        self.assertIn('<a href="/?date=2026-12-13&amp;days=7" title="The 7 days up to this date">7 days</a>',single)
+        self.assertNotIn('name="days"',single)
+        week=render_library([self.row()],dates,date(2026,12,13),days='7',sources_shown='chinese')
+        self.assertIn('<span class="daylabel">7 – 13 December 2026</span>',week)
+        self.assertIn('days=7&amp;sources=chinese" title="The 7 days up to this date" aria-current=page>7 days</a>',week)
+        # Days inside the range are marked, and links keep the range and the language.
+        self.assertIn('<a class="day active" href="/?date=2026-12-13&amp;days=7&amp;sources=chinese"',week)
+        self.assertIn('<a class="day inrange" href="/?date=2026-12-12&amp;days=7&amp;sources=chinese"',week)
+        self.assertIn('<a class="day inrange" href="/?date=2026-12-07&amp;days=7',week)
+        self.assertIn('<a class="day" href="/?date=2026-12-06&amp;days=7',week)
+        self.assertIn('<input type="hidden" name="date" value="2026-12-13"><input type="hidden" name="days" value="7">',week)
+        self.assertIn(f'<span>{self.row()["captured_at"].astimezone(SYDNEY):%d %b %Y}</span>',week)
+        self.assertIn('<span class="daylabel">29 November – 1 December 2026</span>',render_library([],dates,date(2026,12,1),days=3))
+        self.assertIn('<span class="daylabel">30 December 2026 – 1 January 2027</span>',render_library([],dates,date(2027,1,1),days=3))
+        for value in ('2','-7','x',None):
+            self.assertIn('aria-current=page>1 day</a>',render_library([],dates,date(2026,12,13),days=value))
+        self.assertNotIn('class="sourcegroups ranges"',render_library([self.row()],dates,date(2026,12,13),keyword='Java',days=7))
 
     @patch('web.library_view.document_file', return_value=None)
     def test_empty_view_and_actual_status(self,_):

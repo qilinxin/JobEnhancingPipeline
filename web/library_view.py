@@ -1,6 +1,7 @@
 """Render the live Job Library using the approved preview layout."""
 import re
 from collections import Counter
+from datetime import timedelta
 from html import escape, unescape
 from pathlib import Path
 from urllib.parse import urlencode
@@ -36,6 +37,23 @@ def safe(value):
 # The list can show one language's boards. public.job_sources gives each source its language;
 # these are the names the page shows for the two languages.
 SOURCE_GROUPS = {'english': ('English', 'English job boards'), 'chinese': ('Chinese', 'Chinese community boards')}
+
+
+# The list shows one capture day, or the days up to and including it.
+RANGES = (1, 3, 7)
+
+
+def day_range(value):
+    """The number of days a request names, or 1 for a single day."""
+    return int(value) if str(value) in {str(days) for days in RANGES} else 1
+
+
+def range_label(day, days):
+    first = day - timedelta(days=days - 1)
+    if days == 1:
+        return day.strftime('%A, %d %B %Y')
+    start = f'{first.day} {first:%B %Y}' if first.year != day.year else f'{first.day} {first:%B}' if first.month != day.month else str(first.day)
+    return f'{start} – {day.day} {day:%B %Y}'
 
 
 def source_group(value):
@@ -97,12 +115,15 @@ def render_shell(title, body, *, active='jobs', history='', script=False, guest=
 
 
 def render_library(rows, dates, day, *, show_applied=False, show_excluded=False, keyword='', guest=False, samples=(), demo=False, history_override=None,
-                   sources_shown='', sources=(), source_counts=None):
+                   sources_shown='', sources=(), source_counts=None, days=1):
     """rows hold the chosen language only; sources lists (name, language) and source_counts the roles in each language."""
     sources_shown = '' if demo else source_group(sources_shown)
+    days = 1 if demo or keyword else day_range(days)
+    first_day = day - timedelta(days=days - 1)
 
-    def view_url(view='', capture_day=day, group=None):
+    def view_url(view='', capture_day=day, group=None, span=None):
         query = {'date': capture_day.isoformat()}
+        if (span := days if span is None else span) > 1: query['days'] = span
         if view: query[view] = '1'
         if group := sources_shown if group is None else group: query['sources'] = group
         return '/?' + urlencode(query)
@@ -120,7 +141,8 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
         capture_day = entry['day']
         active = not keyword and capture_day == day
         url = safe(view_url(current, capture_day))
-        links.append(f'<a class="day{ " active" if active else ""}" href="{url}"{ " aria-current=page" if active else ""}><span>{capture_day:%d %B}</span><small>{entry["total"]}</small></a>')
+        in_range = not keyword and not active and first_day <= capture_day < day
+        links.append(f'<a class="day{ " active" if active else " inrange" if in_range else ""}" href="{url}"{ " aria-current=page" if active else ""}><span>{capture_day:%d %B}</span><small>{entry["total"]}</small></a>')
         date_options.append(f'<option value="{url}"{ " selected" if capture_day == day else ""}>{capture_day:%d %B %Y} · {entry["total"]} jobs</option>')
     strong = sum(r['display_score'] is not None and r['display_score'] >= 75 for r in rows)
     ready = 0
@@ -153,7 +175,7 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
         mode_match = re.search(r'\b(hybrid|remote|on[ -]site)\b', location or '', re.I)
         city = row['city'] or location or 'Location not stated'
         mode = ' · ' + mode_match[0].title() if mode_match and mode_match[0].lower() not in city.lower() else ''
-        captured = f'<span class="dot">·</span><span>{row["captured_at"].astimezone(SYDNEY):%d %b %Y}</span>' if keyword and not demo else ''
+        captured = f'<span class="dot">·</span><span>{row["captured_at"].astimezone(SYDNEY):%d %b %Y}</span>' if (keyword or days > 1) and not demo else ''
         tags = ''.join(f'<span class="tag">{safe(t)}</span>' for t in (row['key_technologies'] or []))
         facts = ''.join(f'<span class="fact">{safe(fact)}</span>' for fact in (level_label(row), pay_label(row)) if fact)
         if row.get('citizenship_pr_required'):
@@ -169,6 +191,8 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
             search_field = f'<input type="hidden" name="q" value="{safe(keyword)}">' if keyword else ''
             if sources_shown:
                 search_field += f'<input type="hidden" name="sources" value="{sources_shown}">'
+            if days > 1:
+                search_field += f'<input type="hidden" name="date" value="{day.isoformat()}"><input type="hidden" name="days" value="{days}">'
             forms.append(f'<form action="/{status}" method="post"><input type="hidden" name="capture_id" value="{row["id"]}">{search_field}<button name="action" value="{ "unmark" if marked else "mark"}" aria-label="{safe(label)}: {safe(row["title"])}">{label}</button></form>')
         cards.append(f'''<article class="jobrow" data-source="{safe(source)}" data-score="{score_number}">
 <div class="jobmain"><div class="companyicon" aria-hidden="true">{safe(initials)}</div><div class="jobinfo">
@@ -187,7 +211,7 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
     list_url = '/sample' if demo else view_url()
     clear = f'<a class="clearsearch" href="{safe(list_url)}">Clear search for “{safe(keyword)}”</a>' if keyword else ''
     empty = '<p class="empty">No jobs match this view. Choose another capture date or search across all dates.</p>' if not rows else ''
-    date_label = 'Illustrative dataset' if demo else 'Across all capture dates' if keyword else day.strftime('%A, %d %B %Y')
+    date_label = 'Illustrative dataset' if demo else 'Across all capture dates' if keyword else range_label(day, days)
     # One line under the title says what the view holds; counts that are zero are left out.
     counts = [(len(rows), 'roles', ''), (strong, '75+ matches', ' feature'), (ready, 'document sets', '')]
     counts += [(count, label, '') for count, label in (
@@ -210,8 +234,12 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
                                             *((group, names, source_counts.get(group, 0)) for group, names in SOURCE_GROUPS.items()))
     ) + '</nav>'
     group_field = f'<input type="hidden" name="sources" value="{sources_shown}">' if sources_shown else ''
+    ranges = '' if demo or keyword else '<nav class="sourcegroups ranges" aria-label="Days shown">' + ''.join(
+        f'<a href="{safe(view_url(current, span=span))}" title="{"This capture day" if span == 1 else f"The {span} days up to this date"}"'
+        f'{" aria-current=page" if span == days else ""}>{span} day{"" if span == 1 else "s"}</a>' for span in RANGES
+    ) + '</nav>'
     subtitle = '<p class="subtitle">Explore five original roles and open each card for its scoring breakdown.</p>' if demo else ''
-    body = f'''<div class="heading summary"><div class="headline"><h1>{heading}</h1><span class="daylabel">{date_label}</span></div><div class="stats">{stats}</div></div>{subtitle}
+    body = f'''<div class="heading summary"><div class="headline"><h1>{heading}</h1><span class="daylabel">{date_label}</span>{ranges}</div><div class="stats">{stats}</div></div>{subtitle}
 <div class="mobilehistory"><label for="captureDate" class="searchlabel">Capture date</label><select id="captureDate">{''.join(date_options)}</select></div>
 <div class="toolbar"><form class="job-search" method="get" action="/" role="search"><label class="search"><span class="searchlabel">Search all capture dates</span>{icon('search')}<input name="q" type="search" maxlength="200" value="{safe(keyword)}" placeholder="Search all dates: title, company or technology…"></label>{group_field}<button class="searchbutton">Search</button></form>{groups}<select id="source" class="select" aria-label="Filter source"><option value="all">All sources</option>{source_options}</select><select id="minimum" class="select" aria-label="Minimum match score"><option value="-1">Any score</option><option value="75">75+ matches</option><option value="85">85+ matches</option></select><div class="viewtoggle" aria-label="List density"><button id="comfortable" aria-label="Comfortable layout" aria-pressed="true">{icon('grid')}</button><button id="compact" aria-label="Compact layout" aria-pressed="false">{icon('list')}</button></div></div>{clear}
 <nav class="tabsbar" aria-label="Job status">{navigation[0]}<button class="tab" id="shortlist" aria-pressed="false">75+ matches <small>{strong}</small></button>{''.join(navigation[1:])}<span class="sort">Sorted by <strong>best match ↓</strong></span></nav>
