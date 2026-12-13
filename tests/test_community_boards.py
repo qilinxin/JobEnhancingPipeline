@@ -394,8 +394,30 @@ class WiringTests(unittest.TestCase):
     def test_the_pipeline_and_scheduler_know_every_board(self):
         self.assertEqual(set(collect.BOARDS), {"yeeyi", "freeoz", "oursteps", "sydneytoday", "careers", "linkedinposts"})
         self.assertLessEqual(set(collect.BOARDS), set(daily_pipeline.SOURCES))
-        self.assertLessEqual(set(scheduler.SCHEDULED_SOURCES), set(daily_pipeline.SOURCES))
-        self.assertLessEqual(set(daily_pipeline.DEFAULT_SOURCES), set(daily_pipeline.SOURCES))
+        self.assertLessEqual(set(daily_pipeline.FULL_SOURCES), set(daily_pipeline.SOURCES))
+        self.assertLess(set(daily_pipeline.DEFAULT_SOURCES), set(daily_pipeline.FULL_SOURCES))
+        self.assertFalse(hasattr(scheduler, "SCHEDULED_SOURCES"))  # The pipeline chooses a scheduled run's sources.
+
+    def test_a_regular_collection_reads_the_job_boards_and_a_full_one_adds_the_community_sources(self):
+        self.assertEqual(daily_pipeline.DEFAULT_SOURCES, ("linkedin", "seek", "indeed", "careers"))
+        self.assertEqual(daily_pipeline.FULL_SOURCES[:4], daily_pipeline.DEFAULT_SOURCES)
+        self.assertEqual(set(daily_pipeline.FULL_SOURCES) - set(daily_pipeline.DEFAULT_SOURCES),
+                         {"yeeyi", "freeoz", "oursteps", "sydneytoday", "linkedinposts"})
+
+    def test_scheduled_runs_are_full_on_the_configured_weekday_slots_only(self):
+        from datetime import date
+        monday, wednesday, friday = date(2026, 12, 14), date(2026, 12, 16), date(2026, 12, 18)
+        self.assertEqual(daily_pipeline.full_slots(["wed 13:30", "Friday 07:00"]), {(2, "13:30"), (4, "07:00")})
+        self.assertEqual(daily_pipeline.full_slots(daily_pipeline.SETTINGS["workflow"]["full_runs"]), {(2, "13:30"), (4, "13:30")})
+        for day, slot, trigger, full in (
+            (wednesday, "13:30", "scheduled", True), (friday, "13:30", "scheduled", True),
+            (wednesday, "07:00", "scheduled", False), (monday, "13:30", "scheduled", False),
+            (wednesday, None, "manual", False), (wednesday, "13:30", "manual", False),
+        ):
+            self.assertEqual(daily_pipeline.is_full_run(day, slot, trigger), full, (day, slot, trigger))
+        self.assertFalse(daily_pipeline.is_full_run(wednesday, "13:30", "scheduled", {"workflow": {}}))
+        with self.assertRaisesRegex(ValueError, "weekday"):
+            daily_pipeline.full_slots(["13:30"])
 
     def test_only_browser_sources_need_the_chrome_window(self):
         outcomes = {}

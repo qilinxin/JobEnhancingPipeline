@@ -95,14 +95,13 @@ class PostRecordTests(unittest.TestCase):
         self.assertTrue(callable(posts.Reader))
         options = collect.board_options("linkedinposts")
         self.assertTrue(options["queries"])
-        self.assertEqual(options["max_age_days"], 1)
+        self.assertEqual(options["max_age_days"], 7)
         self.assertEqual([posts.window(days) for days in (1, 2, 7, 8, 30)],
                          ["past-24h", "past-week", "past-week", "past-month", "past-month"])
 
-    def test_the_board_stays_out_of_scheduled_runs_and_knows_the_pause_notice(self):
-        from workflow import daily_pipeline, scheduler
-        self.assertIn("linkedinposts", daily_pipeline.SOURCES)
-        self.assertNotIn("linkedinposts", scheduler.SCHEDULED_SOURCES)
+    def test_the_board_is_read_in_full_collections_only_and_knows_the_pause_notice(self):
+        from workflow import daily_pipeline
+        self.assertIn("linkedinposts", daily_pipeline.FULL_SOURCES)
         self.assertNotIn("linkedinposts", daily_pipeline.DEFAULT_SOURCES)
         self.assertGreaterEqual(posts.Reader(page=None, delay=4.0).delay, 20.0)
         self.assertTrue(linkedin.SEARCH_PAUSED.search("Our systems have detected unusual search traffic coming from your account"))
@@ -117,7 +116,7 @@ class PostRecordTests(unittest.TestCase):
                 return [MANAGER, {"text": "Lovely day in Sydney for a walk by the harbour with the whole engineering team, thanks all!"}]
 
         found = list(posts.listing(Searches(), {"queries": ["a", "b"], "max_age_days": 7, "scrolls": 2}))
-        self.assertEqual(asked, [("a", {"posted": "past-week", "scrolls": 14}), ("b", {"posted": "past-week", "scrolls": 14})])
+        self.assertEqual(asked, [("a", {"posted": "past-week", "scrolls": 2}), ("b", {"posted": "past-week", "scrolls": 2})])
         self.assertEqual(len(found), 2)
         self.assertEqual(len({candidate["url"] for candidate in found}), 1)
 

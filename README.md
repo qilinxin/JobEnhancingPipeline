@@ -148,9 +148,20 @@ Use `--score-with-codex` to send the resume text and job descriptions to Codex f
 
 See the [collection runbook](docs/RUN_LINKEDIN_COLLECTION.md) for browser setup, single-tab runs, full runs and retries.
 
+### Regular and full collection
+
+A run collects in one of two ways, set under `[workflow]` in `config/workflow.toml`:
+
+| Collection | Sources | When |
+| --- | --- | --- |
+| Regular | `sources`: LinkedIn, SEEK, Indeed and the company career pages | `./start_job.sh`, and every scheduled run that is not a full one |
+| Full | The regular sources and `full_sources`: the Chinese community boards and LinkedIn hiring posts | `./start_job.sh --full`, and the scheduled runs listed in `full_runs` (Wednesday and Friday at 13:30) |
+
+The pipeline reads the weekday and time of a scheduled run to choose between the two, so a change to `full_runs` takes effect at the next run. `--source` still selects sources one by one.
+
 ## Community job boards
 
-Chinese-language community boards carry postings from local Chinese-owned businesses that rarely reach LinkedIn or SEEK. The pipeline reads four of them as ordinary sources:
+Chinese-language community boards carry postings from local Chinese-owned businesses that rarely reach LinkedIn or SEEK. The pipeline reads four of them in the [full collection](#regular-and-full-collection):
 
 | Source | Board | How it is read |
 | --- | --- | --- |
@@ -195,7 +206,7 @@ To add a company, find the platform and board name in the address of its career 
 
 Recruiters and hiring managers often announce a role in an ordinary LinkedIn post instead of a job listing. The `linkedinposts` source runs the post searches under `[linkedinposts]` in `config/workflow.toml`, sorted by latest, through a temporary tab in the dedicated Chrome window, which must be signed in to LinkedIn. It waits at least 20 seconds between searches and stops on a sign-in or verification page.
 
-LinkedIn pauses an account's search ("unusual search traffic") after many searches in a short time: about 25 searches within an hour did it during testing. The source is therefore not in the default or scheduled sources. Run it by hand, at most once a day, with `./start_job.sh --source linkedinposts`; when LinkedIn shows the pause notice the reader stops and nothing is bypassed.
+LinkedIn pauses an account's search ("unusual search traffic") after many searches in a short time: about 25 searches within an hour did it during testing. The source therefore belongs to the [full collection](#regular-and-full-collection) only, which runs twice a week, and each search reads a fixed number of screens. When LinkedIn shows the pause notice the reader stops and nothing is bypassed.
 
 A post is captured when it has hiring wording, names an engineering role and mentions an Australian location. Job seekers' posts, digests of many roles and posts by the authors in `blocked_authors` are left out. [The rules](collector/linkedin_posts.py) use keywords and make no model call, so the title is the role the post names and the company is known only when the author's headline or company page gives it.
 
@@ -204,7 +215,7 @@ A post in the search results carries no address of its own. It is stored under `
 ```sh
 venv/bin/python -m collector.community --source careers --preview
 venv/bin/python -m collector.community --source linkedinposts --preview
-venv/bin/python -m collector.community --source linkedinposts --days 7   # the past week: many more results, use sparingly
+venv/bin/python -m collector.community --source linkedinposts --days 1   # the past day instead of the past week
 ```
 
 ## Import existing JSONL records

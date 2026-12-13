@@ -1,6 +1,13 @@
 # Shared, versioned workflow defaults. CLI options override these defaults.
 [workflow]
-sources = ["linkedin", "seek", "yeeyi", "freeoz", "oursteps", "sydneytoday", "careers"]
+# Regular collection: the job boards and company career pages. Every run reads these.
+sources = ["linkedin", "seek", "indeed", "careers"]
+# Full collection also reads the Chinese community boards and LinkedIn hiring posts.
+# Start one by hand with ./start_job.sh --full.
+full_sources = ["yeeyi", "freeoz", "oursteps", "sydneytoday", "linkedinposts"]
+# Scheduled runs that are full collections, as "<weekday> <time>" in Sydney time.
+# Every other scheduled run is a regular collection.
+full_runs = ["wed 13:30", "fri 13:30"]
 min_document_score = 75
 cdp_url = "http://127.0.0.1:9222"
 
@@ -115,8 +122,8 @@ companies = [
 ]
 
 # Hiring posts on LinkedIn, read through a temporary tab in the dedicated Chrome window.
-# This source is not in the default or scheduled sources: LinkedIn pauses an account's
-# search after many searches in a short time. Run it by hand, at most once a day.
+# This source belongs to the full collection only: LinkedIn pauses an account's search
+# after many searches in a short time, so it is read twice a week and not every day.
 # Each query is a post search sorted by latest. Posts that announce an engineering
 # role in Australia are captured; job seekers' posts and digests are left out.
 [linkedinposts]
@@ -128,10 +135,11 @@ queries = [
     "hiring java australia",
     "hiring backend engineer australia",
 ]
-# Posts from this many days are read: one day for the daily runs. LinkedIn filters
-# by the past 24 hours, week or month, so 2 to 7 days read the past week.
-max_age_days = 1
-# Screens of results read per query for each day of that range.
-scrolls = 3
+# Posts from this many days are read. LinkedIn filters by the past 24 hours, week or
+# month, so 2 to 7 days read the past week, which covers the gap between full collections.
+max_age_days = 7
+# Screens of results read per query, latest posts first. More screens reach further
+# back but look less like a person reading.
+scrolls = 6
 # Posts by these authors are left out; a name matches when the author's name contains it.
 blocked_authors = ["Freelanly"]

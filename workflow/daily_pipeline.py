@@ -4,7 +4,7 @@ import argparse
 import os
 import re
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, time
 import subprocess
 import sys
 
@@ -24,7 +24,10 @@ from storage.visibility import SYDNEY
 from core.settings import SETTINGS
 
 SOURCES = ("linkedin", "seek", "indeed", *COMMUNITY_BOARDS)
+# A regular collection reads DEFAULT_SOURCES; a full collection reads FULL_SOURCES.
 DEFAULT_SOURCES = tuple(SETTINGS["workflow"]["sources"])
+FULL_SOURCES = tuple(dict.fromkeys((*DEFAULT_SOURCES, *SETTINGS["workflow"].get("full_sources", ()))))
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 PIPELINE_LOCK = -1048576
 
 def search_tabs(browser):
@@ -142,11 +145,32 @@ def run_stage(stages, name, action):
     return failed
 
 
+def full_slots(values):
+    """Parse entries such as "wed 13:30" into (weekday number, "HH:MM") pairs."""
+    slots = set()
+    for value in values or ():
+        weekday, _, at = str(value).strip().lower().partition(" ")
+        if weekday[:3] not in WEEKDAYS:
+            raise ValueError(f"Unknown weekday in full_runs: {value!r}. Use entries such as \"wed 13:30\".")
+        slots.add((WEEKDAYS.index(weekday[:3]), time.fromisoformat(at.strip()).strftime("%H:%M")))
+    return slots
+
+
+def is_full_run(day, slot, trigger, settings=None):
+    """Whether the scheduled run in this slot is one of the week's full collections."""
+    workflow = (SETTINGS if settings is None else settings)["workflow"]
+    return trigger == "scheduled" and (day.weekday(), slot) in full_slots(workflow.get("full_runs"))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cdp", default=SETTINGS["workflow"]["cdp_url"])
-    parser.add_argument("--source", action="append", choices=SOURCES,
-                        help="Select sources explicitly. Repeat for multiple boards. Default: the sources in config/workflow.toml.")
+    chosen = parser.add_mutually_exclusive_group()
+    chosen.add_argument("--source", action="append", choices=SOURCES,
+                        help="Select sources explicitly. Repeat for multiple boards. Default: a regular collection, "
+                             "the sources in config/workflow.toml.")
+    chosen.add_argument("--full", action="store_true",
+                        help="Run a full collection: the regular sources and full_sources in config/workflow.toml.")
     parser.add_argument("--min-score", type=int, choices=range(101), metavar="0-100", default=SETTINGS["workflow"]["min_document_score"])
     document_mode = parser.add_mutually_exclusive_group()
     document_mode.add_argument("--documents-only", action="store_true", help="Prepare documents for jobs already scored today.")
@@ -163,8 +187,12 @@ def main():
             if not locked:
                 print("A Job Library pipeline is already running.", file=sys.stderr)
                 return 1
-            sources = () if args.documents_only else tuple(dict.fromkeys(args.source or DEFAULT_SOURCES))
             trigger, slot = pipeline_runs.trigger_from_environment()
+            full = args.full or is_full_run(day, slot, trigger)
+            sources = () if args.documents_only else tuple(dict.fromkeys(
+                args.source or (FULL_SOURCES if full else DEFAULT_SOURCES)))
+            if sources and not args.source:
+                print(f"{'Full' if full else 'Regular'} collection: {', '.join(sources)}.")
             record_id = recorded(pipeline_runs.start, conn, day, sources, args.min_score, trigger=trigger, slot=slot)
             stages, run_ids, outcomes, error = pipeline_runs.new_stages(), [], {}, None
             sets_before = complete_sets()

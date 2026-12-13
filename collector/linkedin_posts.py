@@ -7,8 +7,8 @@ announce an engineering role in Australia. Job seekers' posts and digests of man
 unrelated roles are left out. The rules use keywords only and make no model call.
 
 LinkedIn pauses an account's search after many searches in a short time, so this
-board is not part of the scheduled runs. Run it by hand, at most once a day; it
-stops as soon as LinkedIn shows its pause notice.
+board belongs to the full collection only, which runs twice a week. It stops as
+soon as LinkedIn shows its pause notice.
 
 A post in the search results carries no address of its own, so a post is identified
 by its text, and the stored description says who posted it and how to find it. The
@@ -227,7 +227,7 @@ def window(days):
 def listing(reader, options):
     blocked = options.get("blocked_authors") or ()
     days = int(options.get("max_age_days", 1))
-    scrolls = int(options.get("scrolls", 3)) * min(max(days, 1), 7)
+    scrolls = int(options.get("scrolls", 6))
     for query in options.get("queries") or ():
         posts = reader.search(query, posted=window(days), scrolls=scrolls)
         kept, reasons = [], {}

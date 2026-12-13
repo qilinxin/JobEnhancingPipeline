@@ -11,9 +11,14 @@ SERIES = {
     "0": "Beta, before the AWS release",
 }
 RELEASES = (
+    {"version": "2.9", "date": "2026-12-14", "title": "Regular and full collection", "changes": (
+        "A regular collection reads LinkedIn, SEEK, Indeed and the company career pages. A full collection also reads the Chinese community boards and LinkedIn hiring posts.",
+        "Scheduled runs are regular, except on Wednesday and Friday at 13:30, when they are full. ./start_job.sh --full starts a full collection by hand.",
+        "LinkedIn hiring posts are read for the past week with a fixed number of screens per search, and the regular LinkedIn reader waits longer between postings.",
+    )},
     {"version": "2.8", "date": "2026-12-14", "title": "LinkedIn hiring posts", "changes": (
         "Hiring posts on LinkedIn can be read as a source: post searches for the large Australian cities, sorted by latest, are read through a temporary tab in the dedicated Chrome window.",
-        "The source is run by hand and is not part of the scheduled runs, because LinkedIn pauses an account's search after many searches in a short time; the reader stops at that notice.",
+        "LinkedIn pauses an account's search after many searches in a short time, so the source is not read every day and the reader stops at that notice.",
         "A post is captured when it announces an engineering role in Australia. Job seekers' posts and digests of many roles are left out.",
         "A post has no address of its own, so its description names the author and holds a search that finds it again; the same advertisement reposted by several pages is stored once.",
     )},
