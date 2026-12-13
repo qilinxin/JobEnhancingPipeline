@@ -5,8 +5,6 @@ from html import escape, unescape
 from pathlib import Path
 from urllib.parse import urlencode
 
-from collector.community.collect import LABELS as COMMUNITY_LABELS
-from collector.job_boards import source_for_url
 from core.releases import VERSION
 from documents.files import document_file
 from storage.metadata import level_label, pay_label, posting_fields
@@ -34,23 +32,14 @@ def safe(value):
     return escape(str(value)) if value is not None else ''
 
 
-# The list can show one language's boards: the English job boards or the Chinese community boards.
+# The list can show one language's boards. public.job_sources gives each source its language;
+# these are the names the page shows for the two languages.
 SOURCE_GROUPS = {'english': ('English', 'English job boards'), 'chinese': ('Chinese', 'Chinese community boards')}
-ENGLISH_SOURCES = ('SEEK', 'LinkedIn', 'Indeed')
 
 
 def source_group(value):
-    """The group a request names, or '' for every source."""
+    """The language a request names, or '' for every source."""
     return value if value in SOURCE_GROUPS else ''
-
-
-def posting_source(row):
-    url = row.get('canonical_url', '')
-    return 'Indeed' if url.startswith('urn:manual:indeed:') else source_for_url(url) or 'LinkedIn'
-
-
-def group_of(source):
-    return 'chinese' if source in COMMUNITY_LABELS.values() else 'english'
 
 
 def render_shell(title, body, *, active='jobs', history='', script=False, guest=False):
@@ -89,7 +78,9 @@ def render_shell(title, body, *, active='jobs', history='', script=False, guest=
 <div class="shell"><header class="topbar"><div class="breadcrumb"><a href="/">Workspace</a><span>/</span><strong>{safe(title)}</strong></div><a href="/" class="mobilebrand"><span class="brandmark">JL</span>Job Library</a><div class="topbar-session">{version}<span class="workspace-label">{workspace_label}</span><!-- session-controls --></div></header>{mobile_nav}<main>{body}</main></div></body></html>'''
 
 
-def render_library(rows, dates, day, *, show_applied=False, show_excluded=False, keyword='', guest=False, samples=(), demo=False, history_override=None, sources_shown=''):
+def render_library(rows, dates, day, *, show_applied=False, show_excluded=False, keyword='', guest=False, samples=(), demo=False, history_override=None,
+                   sources_shown='', sources=(), source_counts=None):
+    """rows hold the chosen language only; sources lists (name, language) and source_counts the roles in each language."""
     sources_shown = '' if demo else source_group(sources_shown)
 
     def view_url(view='', capture_day=day, group=None):
@@ -98,11 +89,9 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
         if group := sources_shown if group is None else group: query['sources'] = group
         return '/?' + urlencode(query)
 
-    # Each group's count covers the whole view, so the switch shows what the other group holds.
-    group_counts = Counter() if demo else Counter(group_of(posting_source(row)) for row in rows)
-    all_rows = len(rows)
-    if sources_shown:
-        rows = [row for row in rows if group_of(posting_source(row)) == sources_shown]
+    # Each language's count covers the whole view, so the switch shows what the other language holds.
+    if source_counts is None:
+        source_counts = Counter(row.get('source_language') for row in rows)
 
     read_only = guest or demo
     current = 'excluded' if show_excluded else 'applied' if show_applied else ''
@@ -117,7 +106,7 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
         date_options.append(f'<option value="{url}"{ " selected" if capture_day == day else ""}>{capture_day:%d %B %Y} · {entry["total"]} jobs</option>')
     strong = sum(r['display_score'] is not None and r['display_score'] >= 75 for r in rows)
     ready = 0
-    sources = Counter()
+    per_source = Counter()
     cards = []
     for row in rows:
         company, location, _ = posting_fields(row)
@@ -127,9 +116,8 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
         if guest:
             company = initials[:1] or '—'
             initials = company
-        url = row.get('canonical_url', '')
-        source = 'Sample' if demo else posting_source(row)
-        sources[source] += 1
+        source = 'Sample' if demo else row['source']
+        per_source[source] += 1
         score = row['display_score']
         score_number = float(score) if score is not None else -1
         score_text = f'{score_number:.2f}'.rstrip('0').rstrip('.') if score is not None else '—'
@@ -189,11 +177,10 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
         (sum(bool(row.get('citizenship_pr_required')) for row in rows), 'citizenship or PR'),
     ) if count]
     stats = ''.join(f'<div class="stat{kind}"><strong>{count}</strong><span>{label}</span></div>' for count, label, kind in counts)
-    if len(sources) > 1:
-        stats += '<div class="stat"><span>' + ' · '.join(f'{safe(name)} {count}' for name, count in sources.most_common()) + '</span></div>'
-    source_names = {'english': ENGLISH_SOURCES, 'chinese': tuple(COMMUNITY_LABELS.values())}.get(
-        sources_shown, (*ENGLISH_SOURCES, *COMMUNITY_LABELS.values()))
-    source_options = ''.join(f'<option>{safe(name)}</option>' for name in source_names)
+    if len(per_source) > 1:
+        stats += '<div class="stat"><span>' + ' · '.join(f'{safe(name)} {count}' for name, count in per_source.most_common()) + '</span></div>'
+    source_options = ''.join(f'<option>{safe(name)}</option>' for name, language in sources
+                             if not sources_shown or language == sources_shown)
 
     def group_url(group):
         if keyword:
@@ -201,8 +188,8 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
         return view_url(current, group=group)
     groups = '' if demo else '<nav class="sourcegroups" aria-label="Source language">' + ''.join(
         f'<a href="{safe(group_url(group))}" title="{hint}"{" aria-current=page" if group == sources_shown else ""}>{label} <small>{count}</small></a>'
-        for group, (label, hint), count in (('', ('All', 'Every source'), all_rows),
-                                            *((group, names, group_counts[group]) for group, names in SOURCE_GROUPS.items()))
+        for group, (label, hint), count in (('', ('All', 'Every source'), sum(source_counts.values())),
+                                            *((group, names, source_counts.get(group, 0)) for group, names in SOURCE_GROUPS.items()))
     ) + '</nav>'
     group_field = f'<input type="hidden" name="sources" value="{sources_shown}">' if sources_shown else ''
     subtitle = '<p class="subtitle">Explore five original roles and open each card for its scoring breakdown.</p>' if demo else ''
@@ -215,7 +202,7 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
         body = (body.replace('action="/" role="search"', 'action="/sample" role="search"')
                 .replace('Search all dates: title, company or technology…', 'Search sample roles…')
                 .replace('Search all capture dates', 'Search sample roles')
-                .replace(source_options, '<option>Sample</option>')
+                .replace('<option value="all">All sources</option>', '<option value="all">All sources</option><option>Sample</option>')
                 .replace('Documents not generated', 'Illustrative role'))
     history = ''.join(links) if history_override is None else history_override
     if guest:

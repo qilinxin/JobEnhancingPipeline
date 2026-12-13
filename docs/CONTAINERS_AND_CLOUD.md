@@ -189,7 +189,7 @@ The `job-enhancing-sync` task replaces the six job data tables in the cloud data
 
 3. Run the `job-enhancing-sync` task in the web service's subnet and security group. Its log prints the row counts before and after and ends with `Job data sync finished.`
 
-The load runs in one transaction with the row triggers on those tables switched off, because the duplicate trigger would otherwise recompute stored links. A failed load leaves the cloud data unchanged. Both databases must be on the same migrations; run `job-enhancing-migrate` first when the host is ahead.
+The load runs in one transaction with the row triggers on those tables switched off, because the duplicate trigger would otherwise recompute stored links. A failed load leaves the cloud data unchanged. Both databases must be on the same migrations; run `job-enhancing-migrate` first when the host is ahead. The `job_sources` table is filled by its migration and is not part of the sync.
 
 ## Verification
 

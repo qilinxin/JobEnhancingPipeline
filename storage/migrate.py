@@ -15,7 +15,8 @@ RUNTIME_TABLES = ("linkedin_searches", "linkedin_collection_runs", "linkedin_job
 LEGACY_MIGRATIONS = ("add_title_blacklist.sql", "add_citizenship_screening.sql",
               "add_display_deduplication.sql", "add_match_breakdown.sql")
 MIGRATIONS = (*LEGACY_MIGRATIONS, "add_web_auth.sql", "add_web_visits.sql", "add_pipeline_runs.sql",
-              "add_citizenship_flag.sql", "add_permanent_work_rights_screening.sql")
+              "add_citizenship_flag.sql", "add_permanent_work_rights_screening.sql",
+              "add_job_sources.sql", "split_posting_headers.sql")
 
 
 def migration_body(body):
@@ -116,6 +117,7 @@ def main(argv=None):
                 "web_login_attempts": "SELECT, INSERT, UPDATE",
                 "web_visits": "SELECT, INSERT, DELETE",
                 "pipeline_runs": "SELECT, INSERT, UPDATE",
+                "job_sources": "SELECT",
             }.items():
                 conn.execute(sql.SQL("GRANT " + privileges + " ON {} TO {}").format(
                     sql.Identifier("public", table), sql.Identifier(username)))

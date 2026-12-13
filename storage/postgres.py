@@ -169,6 +169,9 @@ def save_capture(conn, run_id, capture):
     """Store the job identity and capture atomically."""
     job_id = capture.get("linkedin_job_id") or None
     url = capture["canonical_url"]
+    # A reader may hand over the whole posting header as the company; store each field on its own.
+    company, location, posted_label = posting_fields(capture)
+    capture = {**capture, "company": company, "location": location, "posted_label": posted_label}
     captured_at = datetime.fromisoformat(capture["captured_at"])
     if captured_at.utcoffset() is None:
         raise ValueError("captured_at must include a UTC offset.")

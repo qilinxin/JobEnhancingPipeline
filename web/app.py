@@ -18,7 +18,6 @@ from documents.files import DOCUMENT_TYPES, document_file
 from web import auth, releases, runs, visits
 from web.sample_jobs import SAMPLES, sample_job, sample_rows
 from web.library_view import render_shell, render_library, source_group, CSS as LIBRARY_CSS, SCRIPT as LIBRARY_SCRIPT
-from collector.job_boards import source_for_url
 from storage.blacklist import set_blacklisted
 from storage.metadata import level_label, pay_label, posting_fields
 from storage.postgres import connect
@@ -265,24 +264,35 @@ def list_jobs(conn, selected_date, *, show_applied=False, show_excluded=False, k
             end = start + timedelta(days=1)
             job_filter = f"c.captured_at >= %s AND c.captured_at < %s AND {status_filter}"
             job_params = (start, end, *status_params)
+        # public.job_sources says which language each source belongs to.
+        language = source_group(sources_shown)
+        postings = f"""public.linkedin_job_captures c
+                   JOIN public.linkedin_jobs j ON j.id = c.job_id
+                   JOIN public.job_sources s ON s.name = j.source
+                   WHERE {job_filter}
+                     AND c.display_duplicate_of IS NULL"""
         cur.execute(
             f"""SELECT * FROM (
                    SELECT DISTINCT ON (c.job_id)
                           c.id, title, company, location, city, posted_label, captured_at,
                           {DISPLAY_SCORE} AS display_score, delivery_reviewed_at, reviewed_delivery_model,
                           key_technologies, salary_text, description, citizenship_pr_required,
-                          j.canonical_url, j.applied_at, j.excluded_at
-                   FROM public.linkedin_job_captures c JOIN public.linkedin_jobs j ON j.id = c.job_id
-                   WHERE {job_filter}
-                     AND c.display_duplicate_of IS NULL
+                          j.canonical_url, j.applied_at, j.excluded_at,
+                          s.name AS source, s.language AS source_language
+                   FROM {postings}{" AND s.language = %s" if language else ""}
                    ORDER BY c.job_id, captured_at DESC, c.id DESC
                ) AS latest
                ORDER BY display_score DESC NULLS LAST, captured_at DESC, id DESC""",
-            job_params,
+            (*job_params, language) if language else job_params,
         )
         rows = cur.fetchall()
+        cur.execute(f"SELECT s.language, count(DISTINCT c.job_id) AS total FROM {postings} GROUP BY 1", job_params)
+        source_counts = {row["language"]: row["total"] for row in cur.fetchall()}
+        cur.execute("SELECT name, language FROM public.job_sources ORDER BY position")
+        sources = [(row["name"], row["language"]) for row in cur.fetchall()]
     return render_library(rows, dates, day, show_applied=show_applied, show_excluded=show_excluded,
-                          keyword=keyword, guest=guest, samples=samples, sources_shown=sources_shown)
+                          keyword=keyword, guest=guest, samples=samples, sources_shown=language,
+                          sources=sources, source_counts=source_counts)
 
 
 def detail_capture_history(conn, selected_day=None):
@@ -310,7 +320,7 @@ def detail_capture_history(conn, selected_day=None):
 def job_detail(conn, capture_id):
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
-            f"""SELECT c.*, {DISPLAY_SCORE} AS display_score, j.linkedin_job_id, j.canonical_url, j.applied_at, j.excluded_at
+            f"""SELECT c.*, {DISPLAY_SCORE} AS display_score, j.linkedin_job_id, j.canonical_url, j.source, j.applied_at, j.excluded_at
                FROM public.linkedin_job_captures AS c
                JOIN public.linkedin_jobs AS j ON j.id = c.job_id
                WHERE c.id = %s AND NOT c.company_blacklisted""",
@@ -319,15 +329,11 @@ def job_detail(conn, capture_id):
         row = cur.fetchone()
     if row is None:
         return None
-    url = urlsplit(row["canonical_url"])
     link = ""
-    source = source_for_url(row["canonical_url"])
-    if url.scheme == "https" and url.hostname in {"www.linkedin.com", "linkedin.com"}:
-        source = "LinkedIn"
-    if source:
+    if urlsplit(row["canonical_url"]).scheme == "https":  # A posting entered by hand has no page to open.
         link = (
             f'<a href="{html(row["canonical_url"])}" '
-            f'target="_blank" rel="noopener">View on {source}</a>'
+            f'target="_blank" rel="noopener">View on {html(row["source"])}</a>'
         )
     company, _, _ = posting_fields(row)
     delivery_review = "<p>Company research pending.</p>"

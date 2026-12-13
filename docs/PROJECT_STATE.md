@@ -84,6 +84,24 @@ The container database is separate from the current host database. Browser,
 Codex workers, document rendering and schedules remain on the host. See
 `docs/CONTAINERS_AND_CLOUD.md` for private inputs, backups, restore and AWS work.
 
+## Job sources in the database
+
+Postings from every board share `linkedin_jobs` and `linkedin_job_captures`. Each job has a
+`source` (`linkedin_jobs.source`), set by a trigger when the job is first stored. `job_sources`
+lists the sources with their `language` (`english` or `chinese`) and the hosts of each board; the
+Job Library joins it to show the English or the Chinese boards. A new board needs a row there
+before its postings can be stored. Each capture keeps the company and the location in their own
+columns: `company`, `location` and the derived `city`.
+
+```sql
+SELECT j.source, s.language, c.title, c.company, c.location, c.city
+FROM public.linkedin_job_captures c
+JOIN public.linkedin_jobs j ON j.id = c.job_id
+JOIN public.job_sources s ON s.name = j.source
+WHERE s.language = 'chinese'
+ORDER BY c.captured_at DESC;
+```
+
 ## Host database is the primary
 
 The host PostgreSQL database `resume_db` on 127.0.0.1:5432 is the primary. Ignored

@@ -11,6 +11,11 @@ SERIES = {
     "0": "Beta, before the AWS release",
 }
 RELEASES = (
+    {"version": "2.2", "date": "2026-12-13", "title": "Sources stored with each job", "changes": (
+        "Each job stores its source, and the job_sources table gives every source its language.",
+        "Captured jobs reads that table to show the English or the Chinese boards.",
+        "Every capture keeps its company and location in their own columns; earlier LinkedIn captures were split.",
+    )},
     {"version": "2.1", "date": "2026-12-13", "title": "English and Chinese source views", "changes": (
         "Captured jobs can show every source, the English job boards or the Chinese community boards.",
         "The choice stays in place across capture dates, search and status changes.",

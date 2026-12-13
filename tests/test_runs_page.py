@@ -33,7 +33,7 @@ def job(**changes):
     record = {
         "id": 2595, "title": "Engineer <script>", "company": "A & B", "location": "Sydney", "posted_label": None,
         "capture_kind": "new", "company_blacklisted": False, "display_score": Decimal("82.50"),
-        "listing": "Listed", "canonical_url": "https://www.seek.com.au/job/123",
+        "listing": "Listed", "source": "SEEK",
     }
     record.update(changes)
     return record

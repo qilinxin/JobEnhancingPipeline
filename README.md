@@ -161,6 +161,8 @@ Chinese-language community boards carry postings from local Chinese-owned busine
 
 These boards list every kind of work, so only technology roles are captured: a keyword rule reads the title and the board's position name, and leaves out job seekers' posts, training and placement advertisements, likely scams and adult-entertainment advertisements. [The rules](collector/community/screening.py) use keywords and make no model call. A captured posting then goes through the title filter, company review, scoring and documents like any other.
 
+All sources share the same tables. Each job stores its source, and the `job_sources` table gives every source its language, which is how Captured jobs shows the English or the Chinese boards.
+
 A posting that is already stored is not read again, so each run opens only new posts. The posts have no online application form. The description ends with a **Listing details** block that holds the board's own fields: job type, pay, visa requirement and the phone, WeChat and email contacts. Sydney Today hides its contacts behind a button, so those stay on the original posting. When a Chinese posting demands PR or citizenship, the block states it in English so that the citizenship flag applies.
 
 The reader is single-threaded. It follows each site's robots.txt, including crawl delays and visit times, waits at least 2.5 seconds between requests to one site, and stops a board on HTTP 401, 403 or 429 or on a verification page. A board that robots.txt rules out at the time of a run is recorded as skipped. `config/workflow.toml` holds the cities, categories and look-back range under `[community]`.

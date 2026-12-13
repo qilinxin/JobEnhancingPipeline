@@ -8,7 +8,7 @@ from web.library_view import render_library
 
 class LibraryViewTests(unittest.TestCase):
     def row(self):
-        return dict(id=42,title='Engineer <script>alert(1)</script>',company='A & B',location='Sydney (Hybrid)',city='Sydney',canonical_url='https://www.seek.com.au/job/123',display_score=Decimal('82.22'),delivery_reviewed_at=datetime.now(timezone.utc),reviewed_delivery_model='Client delivery',key_technologies=['Java','<img src=x>'],captured_at=datetime.now(timezone.utc),applied_at=None,excluded_at=None)
+        return dict(id=42,title='Engineer <script>alert(1)</script>',company='A & B',location='Sydney (Hybrid)',city='Sydney',canonical_url='https://www.seek.com.au/job/123',source='SEEK',source_language='english',display_score=Decimal('82.22'),delivery_reviewed_at=datetime.now(timezone.utc),reviewed_delivery_model='Client delivery',key_technologies=['Java','<img src=x>'],captured_at=datetime.now(timezone.utc),applied_at=None,excluded_at=None)
 
     @patch('web.library_view.document_file', return_value=None)
     def test_posting_content_is_escaped_and_forms_keep_search(self,_):
@@ -36,29 +36,36 @@ class LibraryViewTests(unittest.TestCase):
     @patch('web.library_view.document_file', return_value=None)
     def test_the_list_splits_into_english_and_chinese_sources(self,_):
         seek=self.row()
-        yeeyi=dict(self.row(),id=43,title='招聘 Java 开发',canonical_url='https://www.yeeyi.com/classified-advertisement/au/sydney/jobs/1/')
-        today=dict(self.row(),id=44,title='IT support招聘',canonical_url='https://www.sydneytoday.com/job_information/2')
+        yeeyi=dict(self.row(),id=43,title='招聘 Java 开发',source='Yeeyi',source_language='chinese')
+        today=dict(self.row(),id=44,title='IT support招聘',source='Sydney Today',source_language='chinese')
         dates=[{'day':date(2026,11,22),'total':3}]
-        everything=render_library([seek,yeeyi,today],dates,date(2026,11,23))
+        sources=[('SEEK','english'),('LinkedIn','english'),('Yeeyi','chinese'),('Sydney Today','chinese')]
+        everything=render_library([seek,yeeyi,today],dates,date(2026,11,23),sources=sources)
         self.assertEqual(everything.count('<article class="jobrow"'),3)
         self.assertIn('<a href="/?date=2026-11-23" title="Every source" aria-current=page>All <small>3</small></a>',everything)
         self.assertIn('<a href="/?date=2026-11-23&amp;sources=english" title="English job boards">English <small>1</small></a>',everything)
         self.assertIn('<a href="/?date=2026-11-23&amp;sources=chinese" title="Chinese community boards">Chinese <small>2</small></a>',everything)
-        chinese=render_library([seek,yeeyi,today],dates,date(2026,11,23),sources_shown='chinese')
+        self.assertIn('<option>SEEK</option><option>LinkedIn</option><option>Yeeyi</option><option>Sydney Today</option>',everything)
+        # The query hands over one language's rows with the counts of both.
+        counts={'english':1,'chinese':2}
+        chinese=render_library([yeeyi,today],dates,date(2026,11,23),sources_shown='chinese',sources=sources,source_counts=counts)
         self.assertEqual(chinese.count('<article class="jobrow"'),2)
-        self.assertNotIn('data-source="SEEK"',chinese)
+        self.assertIn('data-source="Sydney Today"',chinese)
+        self.assertIn('>All <small>3</small></a>',chinese)
         self.assertIn('sources=chinese" title="Chinese community boards" aria-current=page>Chinese <small>2</small></a>',chinese)
         self.assertIn('<strong>2</strong><span>roles</span>',chinese)
-        self.assertIn('<option>Yeeyi</option>',chinese)
+        self.assertIn('<option>Yeeyi</option><option>Sydney Today</option></select>',chinese)
         self.assertNotIn('<option>SEEK</option>',chinese)
-        # Date links, the search form and the status forms stay in the chosen group.
+        # Date links, the search form and the status forms stay in the chosen language.
         self.assertIn('href="/?date=2026-11-22&amp;sources=chinese"',chinese)
         self.assertEqual(chinese.count('<input type="hidden" name="sources" value="chinese">'),5)
-        english=render_library([seek,yeeyi,today],dates,date(2026,11,23),sources_shown='english',keyword='Java')
+        english=render_library([seek],dates,date(2026,11,23),sources_shown='english',keyword='Java',sources=sources,source_counts=counts)
         self.assertEqual(english.count('<article class="jobrow"'),1)
         self.assertIn('<a href="/?q=Java&amp;sources=chinese" title="Chinese community boards">Chinese <small>2</small></a>',english)
-        self.assertEqual(render_library([seek,yeeyi],dates,date(2026,11,23),sources_shown='<x>').count('<article class="jobrow"'),2)
-        self.assertNotIn('sourcegroups',render_library([dict(seek,sample_slug='a')],[],date(2026,11,23),demo=True,sources_shown='chinese'))
+        self.assertIn(' aria-current=page>All <small>2</small>',render_library([seek,yeeyi],dates,date(2026,11,23),sources_shown='<x>'))
+        sample=render_library([dict(seek,sample_slug='a')],[],date(2026,11,23),demo=True,sources_shown='chinese')
+        self.assertNotIn('sourcegroups',sample)
+        self.assertIn('<option>Sample</option>',sample)
 
     @patch('web.library_view.document_file', return_value=None)
     def test_empty_view_and_actual_status(self,_):

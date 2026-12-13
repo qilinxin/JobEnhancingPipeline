@@ -5,7 +5,6 @@ from psycopg import errors
 from psycopg.rows import dict_row
 
 from collector.community.collect import LABELS as COMMUNITY_LABELS
-from collector.job_boards import source_for_url
 from documents.files import document_file
 from storage.metadata import posting_fields
 from storage.pipeline_runs import STAGES
@@ -168,12 +167,10 @@ def job_rows(jobs):
         title = text(job["title"])
         if not job["company_blacklisted"]:  # The capture page does not open filtered companies.
             title = f'<a href="/captures/{job["id"]}">{title}</a>'
-        url = job["canonical_url"] or ""
-        source = "Indeed" if url.startswith("urn:manual:indeed:") else source_for_url(url) or "LinkedIn"
         score = job["display_score"]
         ready = all(document_file(job["id"], kind) for kind in ("resume", "cover-letter"))
         rows.append((
-            title, text(company), text(source),
+            title, text(company), text(job["source"]),
             text({"new": "New", "repost": "Repost", "duplicate": "Duplicate"}.get(job["capture_kind"], job["capture_kind"])),
             f"{score:.2f}".rstrip("0").rstrip(".") if score is not None else "—",
             text(job["listing"]),
@@ -246,7 +243,7 @@ def one(conn, run_id):
         run["collections"] = {row["id"]: row for row in cur.fetchall()}
         cur.execute(
             f"""SELECT c.id, c.title, c.company, c.location, c.posted_label, c.capture_kind, c.company_blacklisted,
-                       {DISPLAY_SCORE} AS display_score, {LISTING} AS listing, j.canonical_url
+                       {DISPLAY_SCORE} AS display_score, {LISTING} AS listing, j.source
                 FROM public.linkedin_job_captures c JOIN public.linkedin_jobs j ON j.id = c.job_id
                 WHERE c.run_id = ANY(%s)
                 ORDER BY display_score DESC NULLS LAST, c.id""",

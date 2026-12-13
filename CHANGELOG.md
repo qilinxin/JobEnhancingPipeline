@@ -4,6 +4,12 @@ Generated from `core/releases.py`; edit that file and run `python -m core.releas
 
 ## 2.x: Community sources
 
+### 2.2 (2026-12-13): Sources stored with each job
+
+- Each job stores its source, and the job_sources table gives every source its language.
+- Captured jobs reads that table to show the English or the Chinese boards.
+- Every capture keeps its company and location in their own columns; earlier LinkedIn captures were split.
+
 ### 2.1 (2026-12-13): English and Chinese source views
 
 - Captured jobs can show every source, the English job boards or the Chinese community boards.
