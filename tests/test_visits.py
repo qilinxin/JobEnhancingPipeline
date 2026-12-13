@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import MagicMock
 
 from web import visits
-from web.library_view import render_shell
+from web.library_view import admin_tabs, render_shell
 
 
 class VisitTests(unittest.TestCase):
@@ -68,7 +68,7 @@ class VisitTests(unittest.TestCase):
         self.assertIn("No external referrer", html)
 
     def test_visitors_link_is_hidden_from_guests(self):
-        self.assertIn('href="/visitors"', render_shell("Captured jobs", ""))
+        self.assertIn('href="/visitors"', admin_tabs("runs"))
         self.assertNotIn("/visitors", render_shell("Captured jobs", "", guest=True))
 
 

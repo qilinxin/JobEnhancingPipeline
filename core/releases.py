@@ -11,6 +11,10 @@ SERIES = {
     "0": "Beta, before the AWS release",
 }
 RELEASES = (
+    {"version": "2.4", "date": "2026-12-13", "title": "Shorter sidebar", "changes": (
+        "Pipeline runs, Sources and Visitors share one Admin entry and switch by tabs on the page.",
+        "The sidebar no longer repeats the board links that the Sources page holds.",
+    )},
     {"version": "2.3", "date": "2026-12-13", "title": "Sources page", "changes": (
         "The administrator's Sources page lists every board with a link to its job listings.",
     )},

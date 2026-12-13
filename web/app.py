@@ -17,7 +17,7 @@ from psycopg.rows import dict_row
 from documents.files import DOCUMENT_TYPES, document_file
 from web import auth, releases, runs, sources, visits
 from web.sample_jobs import SAMPLES, sample_job, sample_rows
-from web.library_view import render_shell, render_library, source_group, CSS as LIBRARY_CSS, SCRIPT as LIBRARY_SCRIPT
+from web.library_view import render_shell, render_library, source_group, admin_tabs, page_tabs, CSS as LIBRARY_CSS, SCRIPT as LIBRARY_SCRIPT
 from storage.blacklist import set_blacklisted
 from storage.metadata import level_label, pay_label, posting_fields
 from storage.postgres import connect
@@ -142,19 +142,13 @@ def layout(title, body, *, history="", active=None):
     if active in {"companies", "titles"}:
         body = filter_tabs(active) + body
         title = "Filters"
+    if active in {"runs", "sources", "visitors"}:
+        body = admin_tabs(active) + body
     return render_shell(title, f'<div class="workspace-page">{body}</div>', active=active, history=history)
 
 
 def filter_tabs(active):
-    return '<nav class="filter-tabs" aria-label="Filter type">' + ''.join(
-        f'<a href="{url}" class="filter-tab{" active" if key == active else ""}"'
-        + (' aria-current="page"' if key == active else '')
-        + f'>{label}</a>'
-        for key, url, label in (
-            ("companies", "/blacklist", "Company"),
-            ("titles", "/title-blacklist", "Title"),
-        )
-    ) + '</nav>'
+    return page_tabs("Filter type", (("companies", "/blacklist", "Company"), ("titles", "/title-blacklist", "Title")), active)
 
 
 def company_blacklist(conn):

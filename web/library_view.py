@@ -17,7 +17,7 @@ SCRIPT = Path(__file__).with_name('library.js').read_text()
 def icon(name):
     paths = {
         'search': '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
-        'globe': '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+        'shield': '<path d="M12 3 5 6v5.5c0 4.3 2.9 7.6 7 9.5 4.1-1.9 7-5.2 7-9.5V6z"/><path d="m9 12 2 2 4-4"/>',
         'calendar': '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
         'briefcase': '<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12h18"/>',
         'list': '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
@@ -43,18 +43,34 @@ def source_group(value):
     return value if value in SOURCE_GROUPS else ''
 
 
+# The administrator's pages share one sidebar entry and switch between each other with these tabs.
+ADMIN_PAGES = (('runs', '/runs', 'Pipeline runs'), ('sources', '/sources', 'Sources'), ('visitors', '/visitors', 'Visitors'))
+
+
+def page_tabs(label, pages, active):
+    return f'<nav class="filter-tabs" aria-label="{label}">' + ''.join(
+        f'<a href="{url}" class="filter-tab{" active" if key == active else ""}"'
+        + (' aria-current="page"' if key == active else '') + f'>{name}</a>'
+        for key, url, name in pages
+    ) + '</nav>'
+
+
+def admin_tabs(active):
+    return page_tabs('Admin pages', ADMIN_PAGES, active)
+
+
 def render_shell(title, body, *, active='jobs', history='', script=False, guest=False):
     if active in {'companies', 'titles'}:
         active = 'filters'
+    if active in {key for key, _, _ in ADMIN_PAGES}:
+        active = 'admin'
     items = []
     for key, url, label, symbol in (
         ('jobs', '/', 'Captured jobs', 'briefcase'),
         ('filters', '/blacklist', 'Filters', 'sliders'),
-        ('runs', '/runs', 'Pipeline runs', 'activity'),
-        ('sources', '/sources', 'Sources', 'globe'),
-        ('visitors', '/visitors', 'Visitors', 'list'),
+        ('admin', ADMIN_PAGES[0][1], 'Admin', 'shield'),
     ):
-        if guest and key in {'runs', 'sources', 'visitors'}:
+        if guest and key == 'admin':
             continue
         classes = 'navitem active' if key == active else 'navitem'
         content = f'{icon(symbol)}<span>{label}</span>'
@@ -69,7 +85,7 @@ def render_shell(title, body, *, active='jobs', history='', script=False, guest=
     history = f'<div class="eyebrow">Capture history</div><nav class="dates" aria-label="Capture dates">{history}</nav>' if history else ''
     scripts = '<script src="/library.js" defer></script>' if script else ''
     mobile_nav = '<nav class="mobile-nav" aria-label="Workspace navigation">' + navigation + '</nav>'
-    footer = '<strong>Guest preview</strong>' if guest else '<strong>Private job workspace</strong><a href="https://www.seek.com.au/java-software-engineer-jobs" target="_blank" rel="noopener">Search SEEK ↗</a><a href="https://au.indeed.com/jobs?q=Java+Software+Engineer" target="_blank" rel="noopener">Search Indeed ↗</a>'
+    footer = '<strong>Guest preview</strong>' if guest else '<strong>Private job workspace</strong>'
     if guest:
         mobile_nav = ''
     workspace_label = 'Guest preview' if guest else 'Personal workspace'

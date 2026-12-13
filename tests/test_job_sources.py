@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 
 from storage.migrate import MIGRATIONS
 from web import sources
-from web.library_view import SOURCE_GROUPS, render_shell
+from web.library_view import SOURCE_GROUPS, admin_tabs, render_shell
 
 SQL = Path(__file__).resolve().parents[1] / "storage" / "sql"
 
@@ -56,7 +56,7 @@ class JobSourceTests(unittest.TestCase):
         self.assertIn('<td class="number">1056</td><td>12 Dec 2026</td>', page)
         self.assertIn("<td>Chinese</td>", page)
         self.assertIn("Nothing stored yet", page)
-        self.assertIn('href="/sources" aria-current="page"', render_shell("Sources", "", active="sources"))
+        self.assertIn('href="/sources" class="filter-tab active"', admin_tabs("sources"))
         self.assertNotIn('href="/sources"', render_shell("Captured jobs", "", guest=True))
 
     def test_a_posting_header_splits_into_company_and_location(self):

@@ -27,7 +27,7 @@ def render(sources):
     )
     return f'''<div class="overline">Workspace</div><h1>Sources</h1>
 <p class="subtitle">The boards the pipeline reads. A source name opens the board's job listings in a new tab.</p>
-<table class="visit-table"><thead><tr><th>Source</th><th>Language</th><th>Website</th><th class="number">Jobs stored</th><th>Last captured</th></tr></thead><tbody>{rows}</tbody></table>'''
+<div class="run-scroll"><table class="visit-table source-table"><thead><tr><th>Source</th><th>Language</th><th>Website</th><th class="number">Jobs stored</th><th>Last captured</th></tr></thead><tbody>{rows}</tbody></table></div>'''
 
 
 def page(conn):

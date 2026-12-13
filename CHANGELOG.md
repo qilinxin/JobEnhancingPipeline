@@ -4,6 +4,11 @@ Generated from `core/releases.py`; edit that file and run `python -m core.releas
 
 ## 2.x: Community sources
 
+### 2.4 (2026-12-13): Shorter sidebar
+
+- Pipeline runs, Sources and Visitors share one Admin entry and switch by tabs on the page.
+- The sidebar no longer repeats the board links that the Sources page holds.
+
 ### 2.3 (2026-12-13): Sources page
 
 - The administrator's Sources page lists every board with a link to its job listings.

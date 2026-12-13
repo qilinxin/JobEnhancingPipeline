@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from web import runs
-from web.library_view import render_shell
+from web.library_view import admin_tabs, render_shell
 
 START = datetime(2026, 12, 1, 21, 30, 2, tzinfo=timezone.utc)  # 08:30 on 2 December in Sydney.
 
@@ -95,8 +95,21 @@ class RunPageTests(unittest.TestCase):
         self.assertIn("did not save any job", page)
 
     def test_runs_link_is_private(self):
-        self.assertIn('href="/runs"', render_shell("Pipeline runs", "", active="runs"))
+        self.assertIn('href="/runs" aria-current="page">', render_shell("Pipeline runs", "", active="runs"))
         self.assertNotIn('href="/runs"', render_shell("Captured jobs", "", guest=True))
+
+    def test_admin_pages_share_one_sidebar_entry_and_switch_by_tabs(self):
+        for active in ("runs", "sources", "visitors"):
+            shell = render_shell("Admin", "", active=active)
+            self.assertEqual(shell.count('class="navitem active"'), 2)  # the sidebar and the mobile navigation
+            self.assertIn('<span>Admin</span>', shell)
+            for hidden in ("<span>Pipeline runs</span>", "<span>Sources</span>", "<span>Visitors</span>", "Search SEEK"):
+                self.assertNotIn(hidden, shell)
+            tabs = admin_tabs(active)
+            self.assertEqual(tabs.count('aria-current="page"'), 1)
+            self.assertIn(f'href="/{active}" class="filter-tab active" aria-current="page">', tabs)
+            for url in ("/runs", "/sources", "/visitors"):
+                self.assertIn(f'href="{url}"', tabs)
 
 
 if __name__ == "__main__":
