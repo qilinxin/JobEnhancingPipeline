@@ -5,6 +5,7 @@ from html import escape, unescape
 from pathlib import Path
 from urllib.parse import urlencode
 
+from collector.community.collect import LABELS as COMMUNITY_LABELS
 from collector.job_boards import source_for_url
 from documents.files import document_file
 from storage.metadata import level_label, pay_label, posting_fields
@@ -156,17 +157,18 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
     stats = ''.join(f'<div class="stat{kind}"><strong>{count}</strong><span>{label}</span></div>' for count, label, kind in counts)
     if len(sources) > 1:
         stats += '<div class="stat"><span>' + ' · '.join(f'{safe(name)} {count}' for name, count in sources.most_common()) + '</span></div>'
+    community_sources = ''.join(f'<option>{safe(label)}</option>' for label in COMMUNITY_LABELS.values())
     subtitle = '<p class="subtitle">Explore five original roles and open each card for its scoring breakdown.</p>' if demo else ''
     body = f'''<div class="heading summary"><div class="headline"><h1>{heading}</h1><span class="daylabel">{date_label}</span></div><div class="stats">{stats}</div></div>{subtitle}
 <div class="mobilehistory"><label for="captureDate" class="searchlabel">Capture date</label><select id="captureDate">{''.join(date_options)}</select></div>
-<div class="toolbar"><form class="job-search" method="get" action="/" role="search"><label class="search"><span class="searchlabel">Search all capture dates</span>{icon('search')}<input name="q" type="search" maxlength="200" value="{safe(keyword)}" placeholder="Search all dates: title, company or technology…"></label><button class="searchbutton">Search</button></form><select id="source" class="select" aria-label="Filter source"><option value="all">All sources</option><option>SEEK</option><option>LinkedIn</option><option>Indeed</option></select><select id="minimum" class="select" aria-label="Minimum match score"><option value="-1">Any score</option><option value="75">75+ matches</option><option value="85">85+ matches</option></select><div class="viewtoggle" aria-label="List density"><button id="comfortable" aria-label="Comfortable layout" aria-pressed="true">{icon('grid')}</button><button id="compact" aria-label="Compact layout" aria-pressed="false">{icon('list')}</button></div></div>{clear}
+<div class="toolbar"><form class="job-search" method="get" action="/" role="search"><label class="search"><span class="searchlabel">Search all capture dates</span>{icon('search')}<input name="q" type="search" maxlength="200" value="{safe(keyword)}" placeholder="Search all dates: title, company or technology…"></label><button class="searchbutton">Search</button></form><select id="source" class="select" aria-label="Filter source"><option value="all">All sources</option><option>SEEK</option><option>LinkedIn</option><option>Indeed</option>{community_sources}</select><select id="minimum" class="select" aria-label="Minimum match score"><option value="-1">Any score</option><option value="75">75+ matches</option><option value="85">85+ matches</option></select><div class="viewtoggle" aria-label="List density"><button id="comfortable" aria-label="Comfortable layout" aria-pressed="true">{icon('grid')}</button><button id="compact" aria-label="Compact layout" aria-pressed="false">{icon('list')}</button></div></div>{clear}
 <nav class="tabsbar" aria-label="Job status">{navigation[0]}<button class="tab" id="shortlist" aria-pressed="false">75+ matches <small>{strong}</small></button>{''.join(navigation[1:])}<span class="sort">Sorted by <strong>best match ↓</strong></span></nav>
 <div class="listmeta"><strong id="showing">{len(rows)} opportunities</strong><span class="local-filter-note">Source and score filters apply to this view</span></div><section class="list" aria-label="Job list">{''.join(cards)}{empty}<p class="empty" id="filteredEmpty" hidden>No jobs match these filters. Try another source or match score.</p></section><footer class="footer"><span class="hint">{date_label}</span><button class="reset" id="resetFilters">Reset filters</button></footer>'''
     if demo:
         body = (body.replace('action="/" role="search"', 'action="/sample" role="search"')
                 .replace('Search all dates: title, company or technology…', 'Search sample roles…')
                 .replace('Search all capture dates', 'Search sample roles')
-                .replace('<option>SEEK</option><option>LinkedIn</option><option>Indeed</option>', '<option>Sample</option>')
+                .replace('<option>SEEK</option><option>LinkedIn</option><option>Indeed</option>' + community_sources, '<option>Sample</option>')
                 .replace('Documents not generated', 'Illustrative role'))
     history = ''.join(links) if history_override is None else history_override
     if guest:

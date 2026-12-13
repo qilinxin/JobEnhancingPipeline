@@ -156,6 +156,15 @@ def captured_urls(conn, run_id):
     )}
 
 
+def known_job_urls(conn, urls):
+    """The addresses among `urls` that already have a stored job, from any run."""
+    if not urls:
+        return set()
+    return {url for (url,) in conn.execute(
+        "SELECT canonical_url FROM public.linkedin_jobs WHERE canonical_url = ANY(%s)", (list(urls),),
+    )}
+
+
 def save_capture(conn, run_id, capture):
     """Store the job identity and capture atomically."""
     job_id = capture.get("linkedin_job_id") or None

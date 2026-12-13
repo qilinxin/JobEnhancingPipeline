@@ -10,11 +10,14 @@ from urllib.parse import urljoin, urlsplit
 from storage.postgres import captured_urls, save_capture
 
 from . import indeed, seek
+from .community.collect import HOSTS as COMMUNITY_HOSTS
 from storage.title_blacklist import title_exclusion_filter
 
 BOARDS = {"Indeed": indeed, "SEEK": seek}
 SELECTORS = {name: board.SELECTORS for name, board in BOARDS.items()}
 HOSTS = {host: name for name, board in BOARDS.items() for host in board.HOSTS}
+# Community boards have their own collectors; their hosts are listed here so a posting names its source.
+SOURCE_HOSTS = {**HOSTS, **COMMUNITY_HOSTS}
 ACCESS_PATH = re.compile(r"/(?:login|signin|sign-in|auth|challenge|checkpoint)(?:/|$)", re.I)
 BLOCK_HEADING = re.compile(
     r"^(?:sign in|log in)(?:\s|$)|verify.{0,30}human|just a moment|access denied|"
@@ -29,7 +32,7 @@ class BoardAccessError(ValueError):
 
 def source_for_url(url):
     parts = urlsplit(url)
-    return HOSTS.get(parts.hostname) if parts.scheme == "https" else None
+    return SOURCE_HOSTS.get(parts.hostname) if parts.scheme == "https" else None
 
 
 def canonical_job_url(href, base, source):

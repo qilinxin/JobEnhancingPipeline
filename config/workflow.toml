@@ -1,6 +1,6 @@
 # Shared, versioned workflow defaults. CLI options override these defaults.
 [workflow]
-sources = ["linkedin", "seek"]
+sources = ["linkedin", "seek", "yeeyi", "freeoz", "oursteps", "sydneytoday"]
 min_document_score = 75
 cdp_url = "http://127.0.0.1:9222"
 
@@ -24,3 +24,30 @@ visible_min_score = 60
 core = 1.0
 peripheral = 0.8
 absent = 0.7
+
+# Chinese-language community boards. Only technology roles are captured.
+[community]
+# Seconds between requests to one site. A longer delay in the site's robots.txt wins.
+delay_seconds = 2.5
+
+[community.yeeyi]
+cities = ["sydney", "melbourne", "brisbane", "gold-coast", "adelaide", "perth", "canberra", "hobart"]
+# Posts refreshed within this many days are checked; stored posts are not read again.
+max_age_days = 7
+max_pages = 15
+
+[community.freeoz]
+max_age_days = 30
+max_pages = 2
+
+[community.oursteps]
+# robots.txt permits visits between 01:00 and 09:00 Sydney time (daylight saving);
+# outside that time the board is skipped.
+max_age_days = 30
+max_pages = 1
+
+[community.sydneytoday]
+# Category pages read through a temporary tab in the dedicated Chrome window:
+# 5224 IT and programming, 5226 internet and telecommunications.
+categories = ["5224", "5226"]
+max_age_days = 30

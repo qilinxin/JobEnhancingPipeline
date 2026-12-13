@@ -25,7 +25,10 @@ Job Library detail pages.
 
 Use `--source linkedin` or `--source seek` to collect from one board, or
 repeat `--source` to select multiple boards. Indeed is opt-in via
-`--source indeed`. Use `--min-score 80` to change the
+`--source indeed`. The community boards `yeeyi`, `freeoz`, `oursteps` and
+`sydneytoday` are part of the default sources; they need no search tab. Only
+`sydneytoday` uses the dedicated Chrome window: it opens one temporary tab and
+closes it. See [community job boards](../README.md#community-job-boards). Use `--min-score 80` to change the
 document threshold, or `--skip-documents` to stop after resume scoring. Press
 `Ctrl+C` to stop the current run.
 

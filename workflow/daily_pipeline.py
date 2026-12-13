@@ -14,6 +14,7 @@ from psycopg import Error as DatabaseError
 from documents.files import complete_sets
 from documents.generate import prepare_documents
 from collector import linkedin
+from collector.community.collect import BOARDS as COMMUNITY_BOARDS, collect_boards
 from collector.job_boards import SELECTORS, source_for_url, check_board_access
 from scoring.delivery_review import review_run
 from scoring.match_review import score_run
@@ -22,7 +23,7 @@ from storage.postgres import connect, search_url_without_selection, collection_r
 from storage.visibility import SYDNEY
 from core.settings import SETTINGS
 
-SOURCES = ("linkedin", "seek", "indeed")
+SOURCES = ("linkedin", "seek", "indeed", *COMMUNITY_BOARDS)
 DEFAULT_SOURCES = tuple(SETTINGS["workflow"]["sources"])
 PIPELINE_LOCK = -1048576
 
@@ -41,9 +42,22 @@ def search_tabs(browser):
 
 
 def collect_sources(cdp, sources, run_ids, limit_per_source=None, outcomes=None):
-    failed = False
+    """Collect the search tabs, then the community boards. Only the first group and
+    browser-read boards need the dedicated Chrome window."""
     outcomes = {} if outcomes is None else outcomes
+    boards = [source for source in sources if source in COMMUNITY_BOARDS]
+    browser_boards = [source for source in boards if COMMUNITY_BOARDS[source].USES_BROWSER]
+    tab_sources = [source for source in sources if source not in COMMUNITY_BOARDS]
     print("Collecting job postings.")
+    failed = False
+    if tab_sources or browser_boards:
+        failed = collect_from_browser(cdp, tab_sources, run_ids, limit_per_source, outcomes, browser_boards)
+    return collect_boards([source for source in boards if source not in browser_boards],
+                          limit=limit_per_source, run_ids=run_ids, outcomes=outcomes) or failed
+
+
+def collect_from_browser(cdp, sources, run_ids, limit_per_source, outcomes, browser_boards=()):
+    failed = False
     try:
         with sync_playwright() as playwright:
             browser = playwright.chromium.connect_over_cdp(cdp, timeout=5000)
@@ -101,10 +115,12 @@ def collect_sources(cdp, sources, run_ids, limit_per_source=None, outcomes=None)
                     outcomes[source] = {"run_id": run_ids[-1]}
                 else:
                     outcomes.setdefault(source, {"status": "failed", "error": "No collection run was saved."})
+            failed |= collect_boards(browser_boards, browser=browser, limit=limit_per_source,
+                                     run_ids=run_ids, outcomes=outcomes)
     except BrowserError as error:
         reason = f"Could not connect to the dedicated Chrome window: {str(error).splitlines()[0]}"
         print(reason, file=sys.stderr)
-        for source in sources:
+        for source in (*sources, *browser_boards):
             outcomes.setdefault(source, {"status": "failed", "error": reason})
         return True
     return failed
@@ -130,7 +146,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cdp", default=SETTINGS["workflow"]["cdp_url"])
     parser.add_argument("--source", action="append", choices=SOURCES,
-                        help="Select sources explicitly. Repeat for multiple boards. Default: LinkedIn and SEEK.")
+                        help="Select sources explicitly. Repeat for multiple boards. Default: the sources in config/workflow.toml.")
     parser.add_argument("--min-score", type=int, choices=range(101), metavar="0-100", default=SETTINGS["workflow"]["min_document_score"])
     document_mode = parser.add_mutually_exclusive_group()
     document_mode.add_argument("--documents-only", action="store_true", help="Prepare documents for jobs already scored today.")

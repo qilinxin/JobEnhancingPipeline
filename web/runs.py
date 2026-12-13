@@ -4,6 +4,7 @@ from html import escape
 from psycopg import errors
 from psycopg.rows import dict_row
 
+from collector.community.collect import LABELS as COMMUNITY_LABELS
 from collector.job_boards import source_for_url
 from documents.files import document_file
 from storage.metadata import posting_fields
@@ -18,6 +19,7 @@ STATUS_LABELS = {
     "succeeded": "Succeeded",
     "partial": "Had problems",
     "failed": "Failed",
+    "skipped": "Skipped",
 }
 STAGE_LABELS = {
     "collection": "Collection",
@@ -26,7 +28,7 @@ STAGE_LABELS = {
     "documents": "Documents",
 }
 STAGE_OUTCOMES = {"ok": "Completed", "problem": "Problem", "skipped": "Skipped", "not_run": "Not reached"}
-SOURCE_LABELS = {"linkedin": "LinkedIn", "seek": "SEEK", "indeed": "Indeed"}
+SOURCE_LABELS = {"linkedin": "LinkedIn", "seek": "SEEK", "indeed": "Indeed", **COMMUNITY_LABELS}
 # Why a saved job is or is not listed, checked in the order the library applies its rules.
 LISTING = f"""CASE
     WHEN c.company_blacklisted THEN 'Hidden: company filter'

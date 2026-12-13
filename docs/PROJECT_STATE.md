@@ -7,6 +7,8 @@
   it at startup; restart processes after editing it. Explicit CLI options override
   workflow defaults. Fixed 75+/85+ UI shortcuts are convenience filters.
 - `prompts/README.md`: index of model instructions and deterministic rules.
+- `config/workflow.toml` `[community]`: cities, categories and look-back range for the community boards
+  (Yeeyi, FreeOZ, Oursteps, Sydney Today). Their screening rules live in `collector/community/screening.py`.
 - `collector/search_tabs.py`: default job-board search URLs. Existing browser
   tabs may contain newer user-selected filters; daily collection preserves them.
 - `local/resume/`: private applicant facts, master bullets and document templates.
@@ -38,7 +40,8 @@ bullets. Cover letters and short application statements explain what employer
 problems the applicant can solve, supported by evidence. Do not submit applications
 or change applied/excluded statuses as part of document generation.
 
-Scheduling runs in Compose at 07:00 and 13:30 Australia/Sydney. The
+Scheduling runs in Compose at 07:00 and 13:30 Australia/Sydney, with the sources listed in
+`workflow/scheduler.py`; restart the scheduler after changing that list. The
 repository supplies the daily prompt and executable stages, not schedule state,
 browser authentication, Codex credentials or database passwords. Renaming the
 local directory requires external launchers to use its new absolute path.

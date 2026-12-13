@@ -4,7 +4,7 @@ A personal job-search pipeline. It reads job postings, scores each one against a
 
 ## What it does
 
-1. **Gather.** Brings the postings from your open job-board search pages into one database. A title filter drops unwanted roles before a posting is opened.
+1. **Gather.** Brings the postings from your open job-board search pages into one database, together with technology roles from Chinese-language community boards. A title filter drops unwanted roles before a posting is opened.
 2. **Review the company.** Uses public sources to tell work on a company's own products from external client delivery.
 3. **Score the match.** A model extracts each requirement from the job description and quotes the supporting line in the resume. Code checks both quotes and calculates the score from a fixed rubric.
 4. **Prepare documents.** For postings above the score threshold, builds a resume and cover letter from confirmed bullets, renders the pages and checks them.
@@ -43,7 +43,7 @@ Python 3.13, PostgreSQL 17, Playwright, the Codex CLI or the Claude Code CLI for
 
 - [workflow/](workflow/) runs the daily steps in order. Start with [start_job.sh](start_job.sh).
 - [core/](core/) holds the shared settings, prompt loading and the Codex and Claude CLI wrappers. It imports no other project package.
-- [collector/](collector/) contains one adapter for each job board and the shared reading and storage loop.
+- [collector/](collector/) contains one adapter for each job board and the shared reading and storage loop. [collector/community/](collector/community/) holds the [community boards](#community-job-boards).
 - [storage/](storage/) writes captures, classifies repeats and maintains PostgreSQL. The [SQL files](storage/sql/) include the schema, migrations and verification query.
 - [scoring/](scoring/) runs company review and resume matching.
 - [documents/](documents/) selects eligible postings and prepares resumes and cover letters.
@@ -143,6 +143,32 @@ Use `--score-with-codex` to send the resume text and job descriptions to Codex f
 ## Collection
 
 See the [collection runbook](docs/RUN_LINKEDIN_COLLECTION.md) for browser setup, single-tab runs, full runs and retries.
+
+## Community job boards
+
+Chinese-language community boards carry postings from local Chinese-owned businesses that rarely reach LinkedIn or SEEK. The pipeline reads four of them as ordinary sources:
+
+| Source | Board | How it is read |
+| --- | --- | --- |
+| `yeeyi` | Yeeyi job classifieds, eight cities | Public pages over HTTP |
+| `freeoz` | FreeOZ job forum | Public pages over HTTP |
+| `oursteps` | Oursteps job forum | Public pages over HTTP, only between 01:00 and 09:00 Sydney time |
+| `sydneytoday` | Sydney Today IT and internet categories | A temporary tab in the dedicated Chrome window |
+
+These boards list every kind of work, so only technology roles are captured: a keyword rule reads the title and the board's position name, and leaves out job seekers' posts, training and placement advertisements, likely scams and adult-entertainment advertisements. [The rules](collector/community/screening.py) use keywords and make no model call. A captured posting then goes through the title filter, company review, scoring and documents like any other.
+
+A posting that is already stored is not read again, so each run opens only new posts. The posts have no online application form. The description ends with a **Listing details** block that holds the board's own fields: job type, pay, visa requirement and the phone, WeChat and email contacts. Sydney Today hides its contacts behind a button, so those stay on the original posting. When a Chinese posting demands PR or citizenship, the block states it in English so that the citizenship flag applies.
+
+The reader is single-threaded. It follows each site's robots.txt, including crawl delays and visit times, waits at least 2.5 seconds between requests to one site, and stops a board on HTTP 401, 403 or 429 or on a verification page. A board that robots.txt rules out at the time of a run is recorded as skipped. `config/workflow.toml` holds the cities, categories and look-back range under `[community]`.
+
+To read the boards without the rest of the pipeline:
+
+```sh
+venv/bin/python -m collector.community --preview            # print the postings, store nothing
+venv/bin/python -m collector.community --source yeeyi --days 45
+```
+
+The second command stores a longer first range than the daily default. It prints a run ID for each board; review and score a run with `venv/bin/python -m scoring.delivery_review --run-id ID` and `venv/bin/python -m scoring.match_review --run-id ID`.
 
 ## Import existing JSONL records
 

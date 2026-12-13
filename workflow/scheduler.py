@@ -8,6 +8,7 @@ from time import sleep
 from zoneinfo import ZoneInfo
 
 SYDNEY = ZoneInfo("Australia/Sydney")
+SCHEDULED_SOURCES = ("linkedin", "seek", "indeed", "yeeyi", "freeoz", "oursteps", "sydneytoday")
 
 
 def claim_slot(directory, now, times):
@@ -38,7 +39,7 @@ def main():
                        else [sys.executable, "-m", "workflow.worker", "run"])
             result = subprocess.run([
                 *command,
-                "--source", "linkedin", "--source", "seek", "--source", "indeed",
+                *(argument for source in SCHEDULED_SOURCES for argument in ("--source", source)),
             ], check=False, env={**os.environ, "JOB_RUN_TRIGGER": "scheduled", "JOB_RUN_SLOT": now.strftime("%H:%M")})
             print(f"Scheduled run finished with exit code {result.returncode}", flush=True)
         sleep(5)
