@@ -138,7 +138,7 @@ venv/bin/python -m scoring.delivery_review --run-id 1
 
 The list shows new and explicitly reposted jobs for the selected run. It uses the LinkedIn job ID and identical posting text with matching job metadata to identify repeats. The Key technologies column shows up to five terms found in the job description.
 
-Open **Company filters** in the Job Library header to add or remove a company. Captures from blocked companies are hidden and receive a match score of 0. Removing a company restores its earlier scores. Block a company when you know that its roles are unsuitable, for example when all of its roles require security clearance.
+Open **Admin**, then **Company filters**, to add or remove a company. Captures from blocked companies are hidden and receive a match score of 0. Removing a company restores its earlier scores. Block a company when you know that its roles are unsuitable, for example when all of its roles require security clearance.
 
 Use **Applied** in the **Status** column to hide that posting from the default list, including captures from later runs. Open **Applied jobs** to see marked jobs for the selected date, and use **Undo** to return a posting to the default list.
 
@@ -283,7 +283,7 @@ A posting shorter than `thin_posting_length` under `[scoring]` names few require
 
 ### Job title exclusions
 
-Open **Title filters** in the Job Library header to add or remove a title keyword or phrase. PostgreSQL stores the rules in `public.linkedin_title_blacklist`. The starting rules include intern, internship, graduate, sales and other unrelated titles. New rules match whole words or phrases without regard to case. Collection skips matching titles and continues paginating. The Job Library hides matching captures from the main listing and search, and company research, matching and document generation skip them. Removing a keyword reveals previously captured jobs that meet the other visibility rules.
+Open **Admin**, then **Title filters**, to add or remove a title keyword or phrase. A guest reads the list from a **Filters** entry and cannot change it. PostgreSQL stores the rules in `public.linkedin_title_blacklist`. The starting rules include intern, internship, graduate, sales and other unrelated titles. New rules match whole words or phrases without regard to case. Collection skips matching titles and continues paginating. The Job Library hides matching captures from the main listing and search, and company research, matching and document generation skip them. Removing a keyword reveals previously captured jobs that meet the other visibility rules.
 
 The Title filters page also lists **Suggested filters**: phrases whose titles were reviewed and scored at least five times, never scored within five points of the visible score and were never applied to. **Add filter** adds the phrase. Nothing is filtered until you add it.
 

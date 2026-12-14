@@ -62,7 +62,8 @@ def source_group(value):
 
 
 # The administrator's pages share one sidebar entry and switch between each other with these tabs.
-ADMIN_PAGES = (('runs', '/runs', 'Pipeline runs'), ('sources', '/sources', 'Sources'), ('visitors', '/visitors', 'Visitors'))
+ADMIN_PAGES = (('runs', '/runs', 'Pipeline runs'), ('sources', '/sources', 'Sources'), ('visitors', '/visitors', 'Visitors'),
+               ('companies', '/blacklist', 'Company filters'), ('titles', '/title-blacklist', 'Title filters'))
 
 
 def page_tabs(label, pages, active):
@@ -78,23 +79,24 @@ def admin_tabs(active):
 
 
 def render_shell(title, body, *, active='jobs', history='', script=False, guest=False):
-    if active in {'companies', 'titles'}:
+    # A guest has no Admin entry and may read the title filters, so those keep an entry of their own for a guest.
+    if guest and active == 'titles':
         active = 'filters'
-    if active in {key for key, _, _ in ADMIN_PAGES}:
+    elif active in {key for key, _, _ in ADMIN_PAGES}:
         active = 'admin'
     items = []
     for key, url, label, symbol in (
         ('jobs', '/', 'Captured jobs', 'briefcase'),
         ('applications', '/applications', 'Applications', 'list'),
-        ('filters', '/blacklist', 'Filters', 'sliders'),
+        ('filters', '/title-blacklist', 'Filters', 'sliders'),
         ('admin', ADMIN_PAGES[0][1], 'Admin', 'shield'),
     ):
-        if guest and key in {'admin', 'applications'}:
+        if key in ({'admin', 'applications'} if guest else {'filters'}):
             continue
         classes = 'navitem active' if key == active else 'navitem'
         content = f'{icon(symbol)}<span>{label}</span>'
-        if guest and key == 'filters':
-            items.append(f'<a class="{classes}" href="/title-blacklist">{content}</a>')
+        if guest:
+            items.append(f'<a class="{classes}" href="{url}">{content}</a>')
         else:
             current = ' aria-current="page"' if key == active else ''
             items.append(f'<a class="{classes}" href="{url}"{current}>{content}</a>')

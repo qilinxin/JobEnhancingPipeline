@@ -18,7 +18,7 @@ from collector.linkedin_posts import find_link
 from documents.files import DOCUMENT_TYPES, document_file
 from web import applications, auth, releases, runs, sources, visits
 from web.sample_jobs import SAMPLES, sample_job, sample_rows
-from web.library_view import render_shell, render_library, source_group, day_range, admin_tabs, page_tabs, CSS as LIBRARY_CSS, SCRIPT as LIBRARY_SCRIPT
+from web.library_view import render_shell, render_library, source_group, day_range, admin_tabs, page_tabs, ADMIN_PAGES, CSS as LIBRARY_CSS, SCRIPT as LIBRARY_SCRIPT
 from storage.blacklist import set_blacklisted
 from storage.metadata import level_label, pay_label, posting_fields
 from storage.postgres import connect
@@ -142,16 +142,9 @@ def application_filename(row, kind, suffix, *, include_role=False):
 def layout(title, body, *, history="", active=None):
     active = active or {"Company filters": "companies", "Title filters": "titles", "Visitors": "visitors",
                         "Pipeline runs": "runs", "Sources": "sources", "Applications": "applications"}.get(title, "jobs")
-    if active in {"companies", "titles"}:
-        body = filter_tabs(active) + body
-        title = "Filters"
-    if active in {"runs", "sources", "visitors"}:
+    if active in {key for key, _, _ in ADMIN_PAGES}:
         body = admin_tabs(active) + body
     return render_shell(title, f'<div class="workspace-page">{body}</div>', active=active, history=history)
-
-
-def filter_tabs(active):
-    return page_tabs("Filter type", (("companies", "/blacklist", "Company"), ("titles", "/title-blacklist", "Title")), active)
 
 
 def company_blacklist(conn):
@@ -185,7 +178,7 @@ def title_blacklist(conn, *, guest=False):
     if guest:
         items = "".join(f"<li><strong>{html(keyword)}</strong></li>" for keyword, in rows)
         rules = f'<ul class="blacklist-companies">{items}</ul>' if items else '<p>No title filters have been added.</p>'
-        return render_shell("Filters", filter_tabs("titles") + f"""
+        return render_shell("Title filters", f"""
 <h1>Title filters</h1>
 <p>Matching job titles are skipped during collection and hidden from the Job Library.</p>
 {rules}
