@@ -168,6 +168,8 @@ class JobSourceTests(DatabaseTestCase):
             "https://www.linkedin.com/jobs/view/4012345678/": "LinkedIn",
             "https://jobs.lever.co/acme/1": "Company careers",
             "https://job-boards.greenhouse.io/acme/jobs/1": "Company careers",
+            "https://recruitment.macquarie.com/en_US/careers/JobDetail?jobId=1": "Company careers",
+            "https://lifeattiktok.com/position/1/detail": "Company careers",
             "urn:post:linkedin-posts:abc123": "LinkedIn posts",
             "urn:manual:indeed:something": "Indeed",
             "https://www.yeeyi.com/classified-advertisement/au/sydney/jobs/1": "Yeeyi",

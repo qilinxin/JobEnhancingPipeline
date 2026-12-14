@@ -200,6 +200,15 @@ Many employers publish their openings on an applicant-tracking platform whose jo
 
 One request per company returns every open role with its description. A role is captured when its location is in Australia, its title names a software engineering role and it was first published within `max_age_days`. It then goes through the title filter, company review, scoring and documents like any other posting. The administrator's Sources page links every listed company's career page.
 
+Two kinds of career site have no such feed and are read another way:
+
+| Platform | What is read | Board |
+| --- | --- | --- |
+| `avature` | The site's public job list, nine roles a page and newest first, until a page holds only roles older than `max_age_days`. The page of a role is opened only when the role is new, in Australia and an engineering role. | The site's address without `https://`, such as `recruitment.macquarie.com/en_US/careers` |
+| `tiktok` | The public search of TikTok's career site, which answers with every role of one city and its description. The search does not date a role, so the age limit does not apply. | The site's code for the city; `CT_244` is Sydney |
+
+A posting is given its source from the host of its address, so a new site's host also has to be added to the Company careers row of `public.job_sources` with a migration, as `storage/sql/add_career_site_hosts.sql` does for these two. Macquarie Group's own site is read this way, so a role it advertises only there or on Indeed is still captured. A Chinese bank's Australian site was checked too: Bank of China's "Join Us" page lists no roles, so there is nothing to read.
+
 To add a company, find the platform and board name in the address of its career page and add a line to `companies`. A platform whose robots.txt rules out the reader is not read: SmartRecruiters is one, so companies that use it are not listed. A company whose feed fails is skipped for that run and the others are still read.
 
 ## LinkedIn hiring posts

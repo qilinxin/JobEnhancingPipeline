@@ -1,6 +1,7 @@
 """A restrained single-threaded page reader: it follows robots.txt and spaces its requests."""
 
 import gzip
+import json
 import re
 import time
 import urllib.error
@@ -125,12 +126,13 @@ class PoliteFetcher:
             time.sleep(remaining)
         self._last_request[host] = time.monotonic()
 
-    def _raw_get(self, url):
-        request = urllib.request.Request(url, headers={
+    def _raw_get(self, url, data=None, headers=None):
+        request = urllib.request.Request(url, data=data, headers={
             "User-Agent": USER_AGENT,
             "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
             "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
             "Accept-Encoding": "gzip",
+            **(headers or {}),
         })
         self.request_count += 1
         try:
@@ -157,7 +159,12 @@ class PoliteFetcher:
             self._rules[host] = HostRules(robots_text, self.default_delay)
         return self._rules[host]
 
-    def get(self, url):
+    def post_json(self, url, payload, headers=None):
+        """Send a public search form as JSON and return the answer's text, under the same rules as get."""
+        return self.get(url, data=json.dumps(payload).encode("utf-8"),
+                        headers={"Content-Type": "application/json", "Accept": "application/json", **(headers or {})})
+
+    def get(self, url, data=None, headers=None):
         """Return the page text, or raise NotAllowed, Blocked or FetchError."""
         host = urlsplit(url).netloc
         rules = self.rules_for(url)
@@ -166,7 +173,7 @@ class PoliteFetcher:
         for attempt in range(2):
             self._wait(host, rules.delay if attempt == 0 else rules.delay * 3)
             try:
-                status, content_type, body = self._raw_get(url)
+                status, content_type, body = self._raw_get(url, data, headers)
             except OSError as error:
                 last_error = error
                 continue

@@ -21,7 +21,12 @@ class JobSourceTests(unittest.TestCase):
         body = "".join((SQL / name).read_text(encoding="utf-8") for name in ("add_job_sources.sql", "add_company_careers_source.sql", "add_linkedin_posts_source.sql"))
         rows = re.findall(r"\('([^']+)', '(\w+)',\s*'\{([^}]*)\}', (\d+)[,)]", body)
         self.assertEqual(len({position for *_, position in rows}), len(rows))
-        return {name: (language, set(filter(None, hosts.split(",")))) for name, language, hosts, _ in rows}
+        seed = {name: (language, set(filter(None, hosts.split(",")))) for name, language, hosts, _ in rows}
+        # Hosts added to a source after it was first stored.
+        later = (SQL / "add_career_site_hosts.sql").read_text(encoding="utf-8")
+        name, = re.findall(r"WHERE name = '([^']+)';", later)
+        seed[name][1].update(re.search(r"unnest\('\{([^}]*)\}'::text\[\]\)", later)[1].split(","))
+        return seed
 
     def test_every_collector_host_belongs_to_a_source_in_its_language(self):
         seed = self.seed()

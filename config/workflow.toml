@@ -186,6 +186,11 @@ companies = [
     { name = "Airbnb", platform = "greenhouse", board = "airbnb" },
     { name = "Vercel", platform = "greenhouse", board = "vercel" },
     { name = "ClickUp", platform = "ashby", board = "clickup" },
+    { name = "OKX", platform = "greenhouse", board = "okx" },
+    # TikTok's own career site: the board is the site's code for a city (CT_244 is Sydney).
+    { name = "TikTok", platform = "tiktok", board = "CT_244" },
+    # A career site on Avature: the board is the site's address without "https://".
+    { name = "Macquarie Group", platform = "avature", board = "recruitment.macquarie.com/en_US/careers" },
 ]
 
 # Hiring posts on LinkedIn, read through a temporary tab in the dedicated Chrome window.
