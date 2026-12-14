@@ -267,7 +267,11 @@ Use **Exclude** in the list or job detail to hide a posting from captured and ap
 
 ### Applications and outcomes
 
-Open **Applications** in the sidebar to see every job marked as applied. Choose what came of each one: waiting for a reply, recruiter call, interview, offer or rejected. The same choice appears on an applied job's own page. The page shows reply rates by match score, by source and by company, and counts the applications that have waited more than 14 days. `storage/sql/add_application_outcomes.sql` adds the two columns. Undoing **Applied** also clears the outcome.
+Open **Applications** in the sidebar to see every job marked as applied. Choose what came of each one: waiting for a reply, recruiter reply, interview, offer or rejected. The same choice appears on an applied job's own page. The page shows reply rates by match score, by source and by company, and counts the applications that have waited more than 14 days. `storage/sql/add_application_outcomes.sql` adds the two columns. Undoing **Applied** also clears the outcome.
+
+Each reply is also kept as an event in `public.application_events`: the confirmation that the application arrived, a recruiter's reply, an interview, an offer or a rejection, with the time it really came. The outcome is the current state and only moves forward, so a recruiter's follow-up after an interview leaves the interview in place; a rejection replaces whatever came before it. An outcome chosen by hand is stored as an event too. The Applications page lists the latest replies, and an applied job's page shows its own.
+
+Replies found in a mailbox are stored from a JSON list with `python -m storage.application_events events.json`. Each item names the job by `job_id` or `capture_id` and gives `kind` (`acknowledged`, `recruiter_call`, `interview`, `offer` or `rejected`), `happened_at` with a UTC offset, and the mailbox's `message_id`; `sender_domain` and `subject` are optional. Reading the same mailbox again stores nothing twice. Only the sender's domain and the subject line are kept, never the message text, and the table is not part of the cloud data sync.
 
 ### Run health
 

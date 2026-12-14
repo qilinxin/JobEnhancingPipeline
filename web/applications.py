@@ -3,10 +3,11 @@
 from datetime import datetime
 from html import escape
 
+from storage import application_events
 from storage.visibility import DISPLAY_SCORE, SYDNEY
 
-# Stored value and label, in the order an application moves through them.
-OUTCOMES = (("recruiter_call", "Recruiter call"), ("interview", "Interview"), ("offer", "Offer"), ("rejected", "Rejected"))
+# Stored value and label, in the order an application moves through them. An acknowledgement is an event, not an outcome.
+OUTCOMES = tuple(kind for kind in application_events.KINDS if kind[0] != "acknowledged")
 LABELS = dict(OUTCOMES)
 # An application without a reply for longer than this is unlikely to get one.
 QUIET_DAYS = 14
@@ -14,17 +15,29 @@ BANDS = (("75 and over", 75, 101), ("60 to 74", 60, 75), ("Under 60", 0, 60))
 
 
 def set_outcome(conn, capture_id, outcome):
-    """Record the outcome of the application behind a capture; '' returns it to waiting. Returns False when not applied."""
+    """Record the outcome of the application behind a capture; '' returns it to waiting. Returns False when not applied.
+
+    Saving the outcome a job already has changes nothing, so the time of the reply that set it is kept.
+    """
     if outcome and outcome not in LABELS:
         raise ValueError("Invalid application outcome.")
-    return conn.execute(
-        """UPDATE public.linkedin_jobs AS j
-           SET outcome = %s, outcome_at = CASE WHEN %s::text IS NULL THEN NULL ELSE now() END
-           FROM public.linkedin_job_captures AS c
-           WHERE c.id = %s AND c.job_id = j.id AND j.applied_at IS NOT NULL
-           RETURNING j.id""",
-        (outcome or None, outcome or None, capture_id),
-    ).fetchone() is not None
+    outcome = outcome or None
+    with conn.transaction():
+        job = conn.execute(
+            """SELECT j.id, j.outcome FROM public.linkedin_jobs AS j
+               JOIN public.linkedin_job_captures AS c ON c.job_id = j.id
+               WHERE c.id = %s AND j.applied_at IS NOT NULL FOR UPDATE OF j""", (capture_id,)).fetchone()
+        if job is None:
+            return False
+        if job[1] != outcome:
+            conn.execute(
+                "UPDATE public.linkedin_jobs SET outcome = %s, outcome_at = CASE WHEN %s::text IS NULL THEN NULL ELSE now() END WHERE id = %s",
+                (outcome, outcome, job[0]))
+            if outcome:
+                conn.execute(
+                    "INSERT INTO public.application_events (job_id, kind, happened_at, source) VALUES (%s, %s, now(), 'manual')",
+                    (job[0], outcome))
+    return True
 
 
 def load(conn):
@@ -95,7 +108,39 @@ def grouped(rows, key):
     return groups
 
 
-def render(rows, now=None):
+def day(moment):
+    return moment.astimezone(SYDNEY).strftime("%d %b").lstrip("0")
+
+
+def origin(source, sender_domain):
+    return escape(sender_domain) if sender_domain else ("Recorded by hand" if source == "manual" else "Email")
+
+
+def timeline(events):
+    """A job's events as a list, oldest first; events is storage.application_events.for_job()."""
+    if not events:
+        return ""
+    return '<ul class="event-list">' + "".join(
+        f'<li><time>{day(happened_at)}</time><strong>{application_events.LABELS[kind]}</strong>'
+        f'<span>{origin(source, sender_domain)}{" · " + escape(subject) if subject else ""}</span></li>'
+        for kind, happened_at, source, sender_domain, subject in events) + "</ul>"
+
+
+def replies(events):
+    """The latest events across every application; events is storage.application_events.recent()."""
+    if not events:
+        return ""
+    body = "".join(
+        f'<tr><td>{day(happened_at)}</td><td><a class="source-link" href="/captures/{capture_id}">{escape(title)}</a></td>'
+        f'<td>{escape(company or "–")}</td><td>{application_events.LABELS[kind]}</td><td>{origin(source, sender_domain)}</td>'
+        f'<td>{escape(subject or "–")}</td></tr>'
+        for capture_id, title, company, kind, happened_at, source, sender_domain, subject in events)
+    return ('<h2 class="section-title">Latest replies</h2><div class="run-scroll"><table class="visit-table"><thead><tr>'
+            '<th>Date</th><th>Job</th><th>Company</th><th>Event</th><th>From</th><th>Subject</th></tr></thead>'
+            f'<tbody>{body}</tbody></table></div>')
+
+
+def render(rows, now=None, events=()):
     now = now or datetime.now(SYDNEY)
     if not rows:
         return ('<div class="overline">Workspace</div><h1>Applications</h1>'
@@ -118,7 +163,7 @@ def render(rows, now=None):
     def application(row):
         capture_id, title, company, source, applied_at, outcome, outcome_at, score = row
         waited = ((outcome_at or now) - applied_at).days
-        return (f'<tr><td>{applied_at.astimezone(SYDNEY).strftime("%d %b").lstrip("0")}</td>'
+        return (f'<tr><td>{day(applied_at)}</td>'
                 f'<td><a class="source-link" href="/captures/{capture_id}">{escape(title)}</a></td><td>{escape(company or "–")}</td>'
                 f'<td>{escape(source)}</td><td class="number">{"–" if score is None else round(score)}</td>'
                 f'<td class="number">{waited}</td><td>{outcome_form(capture_id, outcome)}</td></tr>')
@@ -126,6 +171,7 @@ def render(rows, now=None):
     return f'''<div class="overline">Workspace</div><h1>Applications</h1>
 <p class="subtitle">Every job marked as applied. Record what came of each one; the tables then show which scores, sources and companies reply.</p>
 <div class="stats run-stats">{stats}</div>
+{replies(events)}
 {breakdown("Replies by match score", "Match score", bands)}
 {breakdown("Replies by source", "Source", sources)}
 {breakdown("Companies applied to more than once, or that replied", "Company", companies) if companies else ""}
@@ -135,4 +181,4 @@ def render(rows, now=None):
 
 
 def page(conn):
-    return render(load(conn))
+    return render(load(conn), events=application_events.recent(conn))

@@ -13,11 +13,13 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import psycopg
 
-from storage import migrate
+from storage import application_events, migrate
+from web import applications
 
 SEARCH_PATH = os.pathsep.join(("/opt/homebrew/bin", "/usr/local/bin", "/usr/lib/postgresql/17/bin"))
 LEDGER = ("CREATE TABLE IF NOT EXISTS public.job_schema_migrations "
@@ -186,6 +188,78 @@ class JobSourceTests(DatabaseTestCase):
                 self.stored_source("https://example.org/x")
         self.assertIn("No job source lists the address https://example.org/x", str(raised.exception))
         self.assertEqual(self.value("SELECT count(*) FROM public.linkedin_jobs"), 0)
+
+
+
+class ApplicationEventTests(DatabaseTestCase):
+    """Replies about an application are stored once each and move the job's outcome on."""
+
+    START = datetime(2026, 12, 1, 9, tzinfo=timezone.utc)
+
+    def applied_job(self, url="https://www.seek.com.au/job/81230001", applied=True):
+        job_id = self.value("INSERT INTO public.linkedin_jobs (canonical_url, applied_at) VALUES (%s, %s) RETURNING id",
+                            url, self.START - timedelta(days=2) if applied else None)
+        search_id = self.value("INSERT INTO public.linkedin_searches (name, search_url) VALUES ('test', 'https://www.seek.com.au/') RETURNING id")
+        run_id = self.value("INSERT INTO public.linkedin_collection_runs (search_id, search_url_used) VALUES (%s, 'https://www.seek.com.au/') RETURNING id", search_id)
+        capture_id = self.value(
+            """INSERT INTO public.linkedin_job_captures (run_id, job_id, captured_at, title, description)
+               VALUES (%s, %s, now(), 'Java Developer', 'A role.') RETURNING id""", run_id, job_id)
+        return job_id, capture_id
+
+    def outcome(self, job_id):
+        return connection.execute("SELECT outcome, outcome_at FROM public.linkedin_jobs WHERE id = %s", (job_id,)).fetchone()
+
+    def email(self, job_id, kind, days, message_id):
+        return application_events.record(connection, job_id, kind, self.START + timedelta(days=days), source="gmail",
+                                         message_id=message_id, sender_domain="Acme.Example", subject="  About your application  ")
+
+    def test_replies_move_the_outcome_on_and_an_email_is_stored_once(self):
+        job_id, _ = self.applied_job()
+        self.assertTrue(self.email(job_id, "acknowledged", 0, "m1"))
+        self.assertEqual(self.outcome(job_id), (None, None))
+        self.assertTrue(self.email(job_id, "recruiter_call", 3, "m2"))
+        self.assertEqual(self.outcome(job_id), ("recruiter_call", self.START + timedelta(days=3)))
+        self.assertFalse(self.email(job_id, "recruiter_call", 3, "m2"))
+        self.assertTrue(self.email(job_id, "interview", 6, "m3"))
+        self.assertTrue(self.email(job_id, "recruiter_call", 7, "m4"))
+        self.assertEqual(self.outcome(job_id), ("interview", self.START + timedelta(days=6)))
+        self.assertTrue(self.email(job_id, "rejected", 9, "m5"))
+        self.assertEqual(self.outcome(job_id), ("rejected", self.START + timedelta(days=9)))
+        events = application_events.for_job(connection, job_id)
+        self.assertEqual([event[0] for event in events], ["acknowledged", "recruiter_call", "interview", "recruiter_call", "rejected"])
+        self.assertEqual(events[0][2:], ("gmail", "acme.example", "About your application"))
+
+    def test_a_job_that_was_not_applied_to_takes_no_event(self):
+        job_id, _ = self.applied_job(applied=False)
+        self.assertFalse(self.email(job_id, "interview", 1, "m1"))
+        self.assertEqual(self.value("SELECT count(*) FROM public.application_events"), 0)
+
+    def test_an_outcome_set_by_hand_is_an_event_and_saving_it_again_changes_nothing(self):
+        job_id, capture_id = self.applied_job()
+        self.assertTrue(applications.set_outcome(connection, capture_id, "recruiter_call"))
+        # An email found afterwards carries the real time of the reply.
+        self.assertTrue(self.email(job_id, "recruiter_call", 1, "m1"))
+        self.assertEqual(self.outcome(job_id), ("recruiter_call", self.START + timedelta(days=1)))
+        self.assertTrue(applications.set_outcome(connection, capture_id, "recruiter_call"))
+        self.assertEqual(self.outcome(job_id), ("recruiter_call", self.START + timedelta(days=1)))
+        self.assertEqual([(event[0], event[2]) for event in application_events.for_job(connection, job_id)],
+                         [("recruiter_call", "gmail"), ("recruiter_call", "manual")])
+        self.assertTrue(applications.set_outcome(connection, capture_id, ""))
+        self.assertEqual(self.outcome(job_id), (None, None))
+        self.assertFalse(applications.set_outcome(connection, capture_id + 1000, "interview"))
+
+    def test_a_mailbox_file_is_stored_oldest_first_by_capture_or_job(self):
+        job_id, capture_id = self.applied_job()
+        items = [
+            {"capture_id": capture_id, "kind": "rejected", "happened_at": "2026-12-09T10:00:00+11:00", "message_id": "b"},
+            {"job_id": job_id, "kind": "interview", "happened_at": "2026-12-05T10:00:00+11:00", "message_id": "a", "subject": "Interview"},
+        ]
+        self.assertEqual(application_events.store(connection, items), (2, 0))
+        self.assertEqual(application_events.store(connection, items), (0, 2))
+        self.assertEqual(self.outcome(job_id)[0], "rejected")
+        latest = application_events.recent(connection)
+        self.assertEqual([(row[0], row[1], row[3]) for row in latest],
+                         [(capture_id, "Java Developer", "rejected"), (capture_id, "Java Developer", "interview")])
 
 
 if __name__ == "__main__":

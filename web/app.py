@@ -22,7 +22,7 @@ from web.library_view import render_shell, render_library, source_group, day_ran
 from storage.blacklist import set_blacklisted
 from storage.metadata import level_label, pay_label, posting_fields
 from storage.postgres import connect
-from storage import title_suggestions
+from storage import application_events, title_suggestions
 from storage.run_health import current_problems
 from storage.title_blacklist import TITLE_ALLOWED, set_title_keyword
 from scoring.requirements import CATEGORY_LABELS, LEVELS
@@ -420,7 +420,8 @@ def job_detail(conn, capture_id):
     if row["applied_at"]:  # What came of the application is recorded where it was marked.
         applied_on = row["applied_at"].astimezone(SYDNEY).strftime("%d %B %Y").lstrip("0")
         outcome = (f'<div class="outcome-row"><span>Applied on {applied_on}</span>'
-                   f'{applications.outcome_form(capture_id, row["outcome"], back=f"/captures/{capture_id}")}</div>')
+                   f'{applications.outcome_form(capture_id, row["outcome"], back=f"/captures/{capture_id}")}</div>'
+                   f'{applications.timeline(application_events.for_job(conn, row["job_id"]))}')
     return layout(row["title"], f"""
 <div class="detail">
 <a class="back" href="/?date={row['captured_at'].astimezone(SYDNEY).date().isoformat()}">‹ Back to captured jobs</a>

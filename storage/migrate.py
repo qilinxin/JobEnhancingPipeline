@@ -19,7 +19,7 @@ MIGRATIONS = (*LEGACY_MIGRATIONS, "add_web_auth.sql", "add_web_visits.sql", "add
               "add_job_sources.sql", "split_posting_headers.sql", "add_job_source_links.sql",
               "fix_job_source_lookup.sql",
               "add_company_careers_source.sql", "add_linkedin_posts_source.sql",
-              "add_application_outcomes.sql")
+              "add_application_outcomes.sql", "add_application_events.sql")
 
 
 def migration_body(body):
@@ -121,6 +121,7 @@ def main(argv=None):
                 "web_visits": "SELECT, INSERT, DELETE",
                 "pipeline_runs": "SELECT, INSERT, UPDATE",
                 "job_sources": "SELECT",
+                "application_events": "SELECT, INSERT",
             }.items():
                 conn.execute(sql.SQL("GRANT " + privileges + " ON {} TO {}").format(
                     sql.Identifier("public", table), sql.Identifier(username)))
