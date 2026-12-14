@@ -9,7 +9,7 @@ Fresh worker entry point: `docs/CONTAINER_CONTEXT.md`. Shared guardrails: `share
 - `resume.md`: master-based bullet selection and factual tailoring.
 - `cover_letter.md`: employer-value, evidence coverage and length.
 - `document_delivery.md` and `document_qa.md`: filenames, pagination, rendering and visual verification.
-- `document_plan.md` and `schemas/document_plan.json`: actual worker content-plan contract; code edits templates, renders pages and requests visual/factual QA.
+- `document_plan.md` and `schemas/document_plan.json`: actual worker content-plan contract; code edits templates, renders pages and requests visual/factual QA. Before the check, `documents/fitting.py` fills each page with the highest-scoring unused master bullets and trims an overflow, using the scores from `documents/bullet_scores.py`.
 - `document_runtime.md`: provisioned document tools for the optional host-style authoring flow.
 - `document_generation.md`: staged generation inputs/output contract; Python expands guidance from the files above.
 - `resume_master_maintenance.md`: confirmed-fact updates and attribution.

@@ -250,6 +250,21 @@ to the matching role in the master. The scoring command also uses
 the same Markdown master for resume matching, starting at the Summary section.
 On a new checkout, place your private master at `local/resume/resume_master.md` with a `## Summary` heading. Git ignores this file.
 
+Every bullet of the master has a score, so a resume is filled with the strongest ones.
+The score adds three parts: the weights of the skills the bullet shows (up to 60), what the
+bullet says the applicant did and what came of it (up to 40), and the same weights again for
+each of its skills that the posting names (up to 40). Skills do not count the same; the weights
+are under `[documents.skill_weights]` in `config/workflow.toml`. List the scores with
+`venv/bin/python -m documents.bullet_scores`, or add `--capture 3531` to score for one posting.
+
+The model plans a resume without seeing the page, so the application fits the plan to the
+pages itself. It renders the resume and measures the empty space at the foot of each page.
+While a page has more than `page_blank_share` left, it adds the highest-scoring unused bullet
+of a role on that page, in the master's own wording; when the resume runs past two pages it
+removes the lowest-scoring bullet. A bullet scoring under `fill_min_score` is never added
+just to fill space. Each run keeps what was added and removed in `fit-<attempt>/changes.json`
+beside the plan.
+
 To leave a role out for particular employers, add a line such as
 `**Omit for employers:** Example Bank, Example Group` under that role's heading in the master.
 Documents for a posting from one of those employers are then planned without the role:

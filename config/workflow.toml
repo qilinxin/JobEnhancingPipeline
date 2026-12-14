@@ -43,6 +43,57 @@ visible_min_score = 60
 thin_posting_length = 1000
 thin_posting_penalty = 8
 
+[documents]
+# A resume page counts as full when no more than this share of it is left empty below the last
+# line, measured on the rendered page and including the bottom margin. Bullets are added from
+# the master, strongest first, until both pages are this full, and removed when they overflow.
+page_blank_share = 0.11
+# A bullet scoring below this for the posting is never added just to fill a page.
+fill_min_score = 30
+# Bullets a role keeps when a page overflows and the weakest ones are removed.
+role_min_bullets = 3
+
+# How much each skill counts when a master bullet shows it, from 1 to 10. Skills do not count
+# the same: a bullet about Java services says more for these applications than one about Jira.
+# `python -m documents.bullet_scores` lists every bullet with the score these weights give it.
+[documents.skill_weights]
+"java" = 10
+"spring boot" = 10
+"microservices" = 9
+"api integration" = 9
+"sql" = 9
+"postgresql" = 8
+"aws" = 8
+"kubernetes" = 8
+"ci/cd" = 8
+"production support" = 8
+"security" = 8
+"architecture" = 8
+"oracle" = 7
+"docker" = 7
+"testing" = 7
+"observability" = 7
+"financial systems" = 7
+"refactoring" = 7
+"mentoring" = 7
+"react" = 7
+"mysql" = 6
+"cloud platforms" = 6
+"batch processing" = 6
+"caching" = 6
+"workflow" = 6
+"angular" = 6
+"data access" = 5
+"stored procedures" = 5
+"javascript" = 5
+"linux" = 5
+"angularjs" = 4
+"documentation" = 4
+"legacy frontend" = 3
+"build tools" = 3
+"legacy java" = 2
+"tracking tools" = 2
+
 [scoring.java_factors]
 core = 1.0
 peripheral = 0.8

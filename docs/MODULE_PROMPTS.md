@@ -174,7 +174,7 @@ The model returns content only, and the application owns the files. This keeps e
 2. Ask the model for a JSON content plan that matches a schema: resume bullets per role, skills per group, and a cover letter with an opening, evidence points and a closing. Every bullet and every evidence point carries an exact quote from the resume master.
 3. Validate the plan in code. Each quote must exist in the master, under the same employer as the bullet it supports. Reject a plan that fails, and ask again with the errors as feedback.
 4. Fill my approved Word templates with python-docx. Keep fonts, section structure, official job titles, the summary and the education section unchanged.
-5. Render both files to PDF and page images with LibreOffice. Check the page counts: at most two pages for the resume and exactly one for the letter.
+5. Render both files to PDF and page images with LibreOffice. Score every bullet of the master (skill weights from the settings, what the bullet says was done, and the skills the posting names), measure the empty space at the foot of each resume page, add the highest-scoring unused master bullets while a page has room and remove the lowest-scoring ones when the resume overflows. Check the page counts: at most two pages for the resume and exactly one for the letter.
 6. Send the page images to the model for a visual and factual check. Regenerate when it reports clipping, overlap, placeholders, large blank areas or an unsupported claim.
 7. Publish each file with an atomic link so a partial file never appears. Never overwrite an existing document.
 

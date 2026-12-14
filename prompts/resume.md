@@ -20,7 +20,11 @@ skills with unconfirmed project attribution in the skills section.
 Put the strongest evidence first within each role. Aim for one contribution
 per bullet and one or two lines per bullet. Bold key technologies or outcomes
 selectively. Aim to use most of two pages when the baseline has enough relevant
-experience. Preserve useful evidence and compress repeated material first. Omit
+experience. Once the posting's requirements are covered, fill the remaining space with the
+highest-scoring unused bullets of the master, role by role, until each page ends
+nearly full; when the pages overflow, remove the lowest-scoring bullets first.
+`python -m documents.bullet_scores --capture <capture-id>` lists every master bullet
+with its score for that posting. Preserve useful evidence and compress repeated material first. Omit
 weakly related bullets or open-source projects where appropriate. Do not include the section or heading “Recent study and projects”.
 
 Verify all technologies, responsibilities and outcomes against confirmed

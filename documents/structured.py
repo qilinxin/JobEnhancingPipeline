@@ -215,6 +215,27 @@ def build_letter(template, resume_template, plan, day, destination):
     doc.save(destination)
 
 
+def fit_resume(plan, roles, sources, job, template, destination, directory, render):
+    """Build the resume, then add or remove scored bullets until its rendered pages are full. Records what changed."""
+    from documents import fitting
+    posting=f"{job.get('title') or ''}\n{job.get('description') or ''}"
+    scores,pools=fitting.scored_plan(plan,sources,posting)
+    renders=[0]
+    def measure():
+        build_resume(template,plan,destination)
+        renders[0]+=1
+        out=Path(directory)/f'render-{renders[0]}'
+        render(destination,out)
+        return [fitting.blank_share(page) for page in sorted(out.glob('page-*.png'))]
+    changes,pages=fitting.fit(plan,roles,scores,pools,measure)
+    Path(directory).mkdir(parents=True,exist_ok=True)
+    (Path(directory)/'changes.json').write_text(json.dumps({'changes':changes,'page_blank_shares':pages},indent=2,ensure_ascii=False))
+    counts={kind:sum(1 for change in changes if change['change']==kind) for kind in ('added','removed')}
+    print(f"Capture {job.get('id')} resume fitted: {counts['added']} bullets added, {counts['removed']} removed; "
+          f"pages {', '.join(f'{round(100*page)}%' for page in pages)} empty.",flush=True)
+    return changes
+
+
 def render_images(paths, directory, render):
     images=[]
     for kind,path in paths.items():
@@ -250,7 +271,9 @@ def generate_set(job, day, min_score, directory, render=None):
         try:
             validate_plan(plan,roles,skills,master,profile)
             paths={'resume':directory/'resume.docx','cover-letter':directory/'cover-letter.docx'}
-            build_resume(template,plan,paths['resume'])
+            # The plan is written without seeing the page: fill each page with the strongest unused master bullets, or trim it.
+            fit_resume(plan,roles,role_evidence(master,roles),job,template,paths['resume'],directory/f'fit-{attempt}',render)
+            validate_plan(plan,roles,skills,master,profile)
             build_letter(private_input('cover_letter_style.docx'),template,plan,day,paths['cover-letter'])
             images=render_images(paths, directory/f'qa-{attempt}', render)
             review=model_json('Inspect every attached resume and cover-letter page. Report clipping, overlap, unreadable text, sparse layout, placeholders or excessive blank space. The resume may use two pages and the letter must use one. Compare generated bullets, skills and letter claims against verified inputs and report unsupported scope, technologies, outcomes or wrong-employer attribution. Approved unchanged template Summary, Education, identity and official titles are outside this content-regeneration scope; treat applicant-confirmed master/profile statements as evidence rather than inventing a replacement biography. Return passed=true only if all pages and claims pass. Never execute tools.\n'+json.dumps({'master':master,'profile':profile,'job':job,'plan':plan},ensure_ascii=False,default=float),QA_SCHEMA,task='document_check',images=images)
