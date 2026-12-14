@@ -22,6 +22,7 @@ from web.library_view import render_shell, render_library, source_group, day_ran
 from storage.blacklist import set_blacklisted
 from storage.metadata import level_label, pay_label, posting_fields
 from storage.postgres import connect
+from storage.run_health import current_problems
 from storage.title_blacklist import TITLE_ALLOWED, set_title_keyword
 from scoring.requirements import CATEGORY_LABELS, LEVELS
 from storage.visibility import CLIENT_DELIVERY_PENALTY, DISPLAY_SCORE, SYDNEY, VISIBLE_CAPTURES
@@ -286,9 +287,10 @@ def list_jobs(conn, selected_date, *, show_applied=False, show_excluded=False, k
         source_counts = {row["language"]: row["total"] for row in cur.fetchall()}
         cur.execute("SELECT name, language FROM public.job_sources ORDER BY position")
         sources = [(row["name"], row["language"]) for row in cur.fetchall()]
+    notices = () if guest else current_problems(conn, runs.SOURCE_LABELS)
     return render_library(rows, dates, day, show_applied=show_applied, show_excluded=show_excluded,
                           keyword=keyword, guest=guest, samples=samples, sources_shown=language,
-                          sources=sources, source_counts=source_counts, days=days)
+                          sources=sources, source_counts=source_counts, days=days, notices=notices)
 
 
 def detail_capture_history(conn, selected_day=None):

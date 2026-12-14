@@ -40,9 +40,10 @@ class JobSourceTests(unittest.TestCase):
         self.assertEqual(len(hosts), len(set(hosts)))
 
     def test_the_migrations_are_registered_in_order(self):
-        self.assertEqual(MIGRATIONS[-6:], ("add_job_sources.sql", "split_posting_headers.sql", "add_job_source_links.sql",
-                                           "fix_job_source_lookup.sql", "add_company_careers_source.sql",
-                                           "add_linkedin_posts_source.sql"))
+        start = MIGRATIONS.index("add_job_sources.sql")
+        self.assertEqual(MIGRATIONS[start:start + 6], (
+            "add_job_sources.sql", "split_posting_headers.sql", "add_job_source_links.sql",
+            "fix_job_source_lookup.sql", "add_company_careers_source.sql", "add_linkedin_posts_source.sql"))
 
     def test_every_source_links_to_a_page_on_its_own_board(self):
         links = dict(re.findall(r"WHEN '([^']+)' THEN '([^']+)'", (SQL / "add_job_source_links.sql").read_text(encoding="utf-8")))

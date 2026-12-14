@@ -3,6 +3,7 @@
 import argparse
 import os
 import re
+import shutil
 from collections import defaultdict
 from datetime import datetime, time
 import subprocess
@@ -14,11 +15,11 @@ from psycopg import Error as DatabaseError
 from documents.files import complete_sets
 from documents.generate import prepare_documents
 from collector import linkedin
-from collector.community.collect import BOARDS as COMMUNITY_BOARDS, collect_boards
+from collector.community.collect import BOARDS as COMMUNITY_BOARDS, LABELS as COMMUNITY_LABELS, collect_boards
 from collector.job_boards import SELECTORS, source_for_url, check_board_access
 from scoring.delivery_review import review_run
 from scoring.match_review import score_run
-from storage import pipeline_runs
+from storage import pipeline_runs, run_health
 from storage.postgres import connect, search_url_without_selection, collection_run
 from storage.visibility import SYDNEY
 from core.settings import SETTINGS
@@ -28,7 +29,51 @@ SOURCES = ("linkedin", "seek", "indeed", *COMMUNITY_BOARDS)
 DEFAULT_SOURCES = tuple(SETTINGS["workflow"]["sources"])
 FULL_SOURCES = tuple(dict.fromkeys((*DEFAULT_SOURCES, *SETTINGS["workflow"].get("full_sources", ()))))
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+SOURCE_LABELS = {"linkedin": "LinkedIn", "seek": "SEEK", "indeed": "Indeed", **COMMUNITY_LABELS}
 PIPELINE_LOCK = -1048576
+
+def reload_error_tabs(browser):
+    """Reload a tab that Chrome left on its own error page, such as after a lost connection.
+
+    The tab keeps no address of its own then, so its search page is not found and the
+    source would fail run after run until someone reloads it by hand.
+    """
+    reloaded = 0
+    for context in browser.contexts:
+        for page in context.pages:
+            if page.url.startswith("chrome-error://"):
+                try:
+                    page.reload(wait_until="domcontentloaded", timeout=15000)
+                    reloaded += 1
+                except BrowserError as error:
+                    print(f"A tab on a browser error page could not be reloaded: {str(error).splitlines()[0]}", file=sys.stderr)
+    if reloaded:
+        print(f"Reloaded {reloaded} tab{'' if reloaded == 1 else 's'} that showed a browser error page.", flush=True)
+    return reloaded
+
+
+def notify(sentences, settings=None):
+    """Show a desktop notification on macOS; elsewhere the run log and the Job Library carry the message."""
+    workflow = (SETTINGS if settings is None else settings)["workflow"]
+    if not sentences or not workflow.get("notify_problems", True) or sys.platform != "darwin" or not shutil.which("osascript"):
+        return False
+    text = sentences[0] if len(sentences) == 1 else f"{sentences[0]} (and {len(sentences) - 1} more)"
+    try:  # The words are passed as arguments, never pasted into the script.
+        subprocess.run(["osascript", "-e", "on run argv", "-e",
+                        'display notification (item 1 of argv) with title "Job Library" subtitle "The pipeline run needs attention"',
+                        "-e", "end run", text], check=False, timeout=10, capture_output=True)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return True
+
+
+def report_problems(conn):
+    """Print what the finished run left wrong and notify about what is new since the run before."""
+    runs = run_health.recent_runs(conn)
+    for sentence in run_health.problems(runs, SOURCE_LABELS):
+        print(f"Needs attention: {sentence}", flush=True)
+    notify(run_health.new_problems(runs, SOURCE_LABELS))
+
 
 def search_tabs(browser):
     tabs = defaultdict(list)
@@ -64,6 +109,7 @@ def collect_from_browser(cdp, sources, run_ids, limit_per_source, outcomes, brow
     try:
         with sync_playwright() as playwright:
             browser = playwright.chromium.connect_over_cdp(cdp, timeout=5000)
+            reload_error_tabs(browser)
             tabs = search_tabs(browser)
             for source in sources:
                 print(f"Collecting {source}.")
@@ -221,6 +267,7 @@ def main():
                 if record_id is not None:
                     recorded(pipeline_runs.finish, conn, record_id, stages=stages, collection_run_ids=run_ids,
                              outcomes=outcomes, document_sets=len(complete_sets() - sets_before), error=error)
+                    recorded(report_problems, conn)
     except (DatabaseError, OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
         print(f"Pipeline stopped: {str(error).splitlines()[0]}", file=sys.stderr)
         return 1

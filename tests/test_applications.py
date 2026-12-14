@@ -56,7 +56,7 @@ class ApplicationsPageTests(unittest.TestCase):
             applications.set_outcome(None, 1, "ghosted")
 
     def test_the_outcome_columns_come_from_a_migration_and_match_the_page(self):
-        self.assertEqual(MIGRATIONS[-1], "add_application_outcomes.sql")
+        self.assertIn("add_application_outcomes.sql", MIGRATIONS)
         sql = (Path(__file__).resolve().parents[1] / "storage/sql/add_application_outcomes.sql").read_text(encoding="utf-8")
         for value, _ in applications.OUTCOMES:
             self.assertIn(f"'{value}'", sql)

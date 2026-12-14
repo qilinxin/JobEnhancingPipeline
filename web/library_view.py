@@ -116,7 +116,7 @@ def render_shell(title, body, *, active='jobs', history='', script=False, guest=
 
 
 def render_library(rows, dates, day, *, show_applied=False, show_excluded=False, keyword='', guest=False, samples=(), demo=False, history_override=None,
-                   sources_shown='', sources=(), source_counts=None, days=1):
+                   sources_shown='', sources=(), source_counts=None, days=1, notices=()):
     """rows hold the chosen language only; sources lists (name, language) and source_counts the roles in each language."""
     sources_shown = '' if demo else source_group(sources_shown)
     days = 1 if demo or keyword else day_range(days)
@@ -240,7 +240,12 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
         f'{" aria-current=page" if span == days else ""}>{span} day{"" if span == 1 else "s"}</a>' for span in RANGES
     ) + '</nav>'
     subtitle = '<p class="subtitle">Explore five original roles and open each card for its scoring breakdown.</p>' if demo else ''
-    body = f'''<div class="heading summary"><div class="headline"><h1>{heading}</h1><span class="daylabel">{date_label}</span>{ranges}</div><div class="stats">{stats}</div></div>{subtitle}
+    attention = ''
+    if notices:  # What the recent pipeline runs left wrong; shown to the owner only.
+        attention = ('<div class="health-notice" role="status"><strong>Needs attention</strong><ul>'
+                     + ''.join(f'<li>{safe(notice)}</li>' for notice in notices)
+                     + '</ul><a href="/runs">Open pipeline runs</a></div>')
+    body = f'''{attention}<div class="heading summary"><div class="headline"><h1>{heading}</h1><span class="daylabel">{date_label}</span>{ranges}</div><div class="stats">{stats}</div></div>{subtitle}
 <div class="mobilehistory"><label for="captureDate" class="searchlabel">Capture date</label><select id="captureDate">{''.join(date_options)}</select></div>
 <div class="toolbar"><form class="job-search" method="get" action="/" role="search"><label class="search"><span class="searchlabel">Search all capture dates</span>{icon('search')}<input name="q" type="search" maxlength="200" value="{safe(keyword)}" placeholder="Search all dates: title, company or technology…"></label>{group_field}<button class="searchbutton">Search</button></form>{groups}<select id="source" class="select" aria-label="Filter source"><option value="all">All sources</option>{source_options}</select><select id="minimum" class="select" aria-label="Minimum match score"><option value="-1">Any score</option><option value="75">75+ matches</option><option value="85">85+ matches</option></select><div class="viewtoggle" aria-label="List density"><button id="comfortable" aria-label="Comfortable layout" aria-pressed="true">{icon('grid')}</button><button id="compact" aria-label="Compact layout" aria-pressed="false">{icon('list')}</button></div></div>{clear}
 <nav class="tabsbar" aria-label="Job status">{navigation[0]}<button class="tab" id="shortlist" aria-pressed="false">75+ matches <small>{strong}</small></button>{''.join(navigation[1:])}<span class="sort">Sorted by <strong>best match ↓</strong></span></nav>
