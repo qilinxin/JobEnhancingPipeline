@@ -6,6 +6,8 @@ new address. The database already merges listings whose text is identical on one
 This pass also merges the ones that are reworded or arrive on another day: the same
 title, no conflicting city, and nearly the same text within the window. The earliest
 listing stays; the later one is kept as its duplicate and is not reviewed or scored.
+A listing is merged only into one that the library shows or that the applicant has
+marked, so a role never disappears behind a listing that is itself hidden.
 
 Run by the pipeline after collection. By hand:
     python -m workflow.duplicates --days 7           # report what would be merged
@@ -21,12 +23,14 @@ from core.settings import SETTINGS
 from scoring.match_review import overlap
 from scoring.requirements import normalized
 from storage.postgres import connect
+from storage.visibility import VISIBLE_CAPTURES
 
 WINDOW_DAYS = int(SETTINGS["workflow"].get("duplicate_window_days", 30))
 # Share of the shorter listing's sentences that the other one also has.
 SAME_ROLE = float(SETTINGS["workflow"].get("duplicate_text_share", 0.8))
-COLUMNS = """c.id, c.job_id, c.title, c.company, c.city, c.description, c.captured_at, j.source,
-             j.applied_at IS NOT NULL OR j.excluded_at IS NOT NULL AS marked"""
+COLUMNS = f"""c.id, c.job_id, c.title, c.company, c.city, c.description, c.captured_at, j.source,
+             j.applied_at IS NOT NULL OR j.excluded_at IS NOT NULL AS marked,
+             ({VISIBLE_CAPTURES}) AS shown"""
 
 
 def same_role(first, second, share=SAME_ROLE):
@@ -39,8 +43,9 @@ def same_role(first, second, share=SAME_ROLE):
 def pair_up(candidates, earlier, share=SAME_ROLE, window_days=WINDOW_DAYS):
     """[(candidate, original)] for each candidate that repeats an earlier listing of another job.
 
-    A candidate merged here is not an original for a later one, so every duplicate points at
-    a listing that is itself shown. A job the applicant has marked is never hidden.
+    The original is the earliest listing that the library shows or that the applicant has
+    marked. A candidate merged here is not an original for a later one, and a job the
+    applicant has marked is never hidden.
     """
     by_title = defaultdict(list)
     for row in sorted(earlier, key=lambda row: row["id"]):
@@ -50,7 +55,7 @@ def pair_up(candidates, earlier, share=SAME_ROLE, window_days=WINDOW_DAYS):
         known = by_title[normalized(row["title"] or "")]
         original = None if row["marked"] else next((
             other for other in known
-            if other["id"] < row["id"] and other["job_id"] != row["job_id"]
+            if other["id"] < row["id"] and other["job_id"] != row["job_id"] and (other["shown"] or other["marked"])
             and row["captured_at"] - other["captured_at"] <= timedelta(days=window_days)
             and same_role(row, other, share)), None)
         if original is not None:

@@ -8,9 +8,10 @@ DAY = datetime(2026, 12, 1, tzinfo=timezone.utc)
 TEXT = "\n".join(f"Requirement number {n} about building and running services." for n in range(20))
 
 
-def listing(capture_id, job_id, *, title="Senior Java Engineer", city="Sydney", text=TEXT, day=0, marked=False, company="Acme"):
+def listing(capture_id, job_id, *, title="Senior Java Engineer", city="Sydney", text=TEXT, day=0, marked=False, company="Acme",
+            shown=True):
     return {"id": capture_id, "job_id": job_id, "title": title, "company": company, "city": city, "description": text,
-            "captured_at": DAY + timedelta(days=day), "source": "SEEK", "marked": marked}
+            "captured_at": DAY + timedelta(days=day), "source": "SEEK", "marked": marked, "shown": shown}
 
 
 def ids(pairs):
@@ -37,6 +38,14 @@ class RepeatedPostingTests(unittest.TestCase):
         earlier = [listing(1, 1)]
         self.assertEqual(pair_up([listing(9, 1, day=3)], earlier), [])
         self.assertEqual(pair_up([listing(9, 3, day=3, marked=True)], earlier), [])
+
+    def test_a_listing_is_not_merged_into_one_that_is_hidden(self):
+        # The earlier listing scored below the library's threshold: the repeat is scored on its own.
+        self.assertEqual(pair_up([listing(9, 3, day=3)], [listing(1, 1, shown=False)]), [])
+        # A hidden listing the applicant excluded or applied to still absorbs its repeats.
+        self.assertEqual(ids(pair_up([listing(9, 3, day=3)], [listing(1, 1, shown=False, marked=True)])), [(9, 1)])
+        # The next shown listing is the original instead.
+        self.assertEqual(ids(pair_up([listing(9, 3, day=3)], [listing(1, 1, shown=False), listing(2, 2, day=1)])), [(9, 2)])
 
     def test_repeats_within_one_collection_point_at_a_listing_that_stays(self):
         pairs = pair_up([listing(5, 5), listing(6, 6), listing(7, 7)], [])

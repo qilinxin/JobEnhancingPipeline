@@ -303,7 +303,7 @@ Apply `storage/sql/add_display_deduplication.sql` after the schema and other mig
 
 Verify with `venv/bin/python -m unittest discover -s tests -p test_display_deduplication.py -v`.
 
-After each collection the pipeline also merges a posting that repeats an earlier listing of another job from the last `duplicate_window_days` days: the same title, no conflicting city, and at least `duplicate_text_share` of the shorter text's sentences in common. Both settings are under `[workflow]`. The earliest listing stays and its page links to the later ones under **Also listed**; a job you marked as applied or excluded is never hidden. `venv/bin/python -m workflow.duplicates --days 7` lists the repeats among recent captures, and `--apply` merges them.
+After each collection the pipeline also merges a posting that repeats an earlier listing of another job from the last `duplicate_window_days` days: the same title, no conflicting city, and at least `duplicate_text_share` of the shorter text's sentences in common. Both settings are under `[workflow]`. The earliest listing that the library shows, or that you marked, stays and its page links to the later ones under **Also listed**. A posting is never merged into a hidden listing, and a job you marked as applied or excluded is never hidden. `venv/bin/python -m workflow.duplicates --days 7` lists the repeats among recent captures, and `--apply` merges them.
 
 ### Migration tests
 
