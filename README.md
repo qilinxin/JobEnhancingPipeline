@@ -265,9 +265,23 @@ generate application documents.
 
 Use **Exclude** in the list or job detail to hide a posting from captured and applied views. Open **Excluded jobs** and select **Restore** to show it again. The job detail also supports **Applied** and **Undo**.
 
+### Applications and outcomes
+
+Open **Applications** in the sidebar to see every job marked as applied. Choose what came of each one: waiting for a reply, recruiter call, interview, offer or rejected. The same choice appears on an applied job's own page. The page shows reply rates by match score, by source and by company, and counts the applications that have waited more than 14 days. `storage/sql/add_application_outcomes.sql` adds the two columns. Undoing **Applied** also clears the outcome.
+
+### Run health
+
+The Captured jobs page shows the owner a **Needs attention** notice built from the recent pipeline runs: a run that stopped, a stage that did not finish, a source that failed in its latest runs, and a source that stored nothing in its last six runs after storing jobs before. On macOS a finished run also sends a desktop notification for each problem the run before did not have; set `notify_problems = false` under `[workflow]` to turn that off. Before collection, a tab that Chrome left on its own error page is reloaded so its search page is found again.
+
+### Limited detail
+
+A posting shorter than `thin_posting_length` under `[scoring]` names few requirements, so a strong match on them says less. The card shows **Limited detail** and the displayed score is lowered by `thin_posting_penalty`. The length is counted in UTF-8 bytes, so a Chinese character counts as three letters.
+
 ### Job title exclusions
 
 Open **Title filters** in the Job Library header to add or remove a title keyword or phrase. PostgreSQL stores the rules in `public.linkedin_title_blacklist`. The starting rules include intern, internship, graduate, sales and other unrelated titles. New rules match whole words or phrases without regard to case. Collection skips matching titles and continues paginating. The Job Library hides matching captures from the main listing and search, and company research, matching and document generation skip them. Removing a keyword reveals previously captured jobs that meet the other visibility rules.
+
+The Title filters page also lists **Suggested filters**: phrases whose titles were reviewed and scored at least five times, never scored within five points of the visible score and were never applied to. **Add filter** adds the phrase. Nothing is filtered until you add it.
 
 ### Workflow prompt files
 
@@ -288,6 +302,12 @@ Each card shows the pay and the level a posting states. Pay comes from the board
 Apply `storage/sql/add_display_deduplication.sql` after the schema and other migrations. It retains raw captures, records `display_duplicate_of`, and marks equivalent same-day postings from different job identities as duplicates before scoring or generation. Matching requires the same normalized title, company, metro city and complete unique-word vocabulary from a substantial JD. Company legal suffixes, whitespace, a duplicated body and the standard repeated skills heading do not create separate jobs. Different cities, levels and technology versions remain distinct. The earliest eligible capture is retained; search also excludes linked duplicate captures.
 
 Verify with `venv/bin/python -m unittest discover -s tests -p test_display_deduplication.py -v`.
+
+After each collection the pipeline also merges a posting that repeats an earlier listing of another job from the last `duplicate_window_days` days: the same title, no conflicting city, and at least `duplicate_text_share` of the shorter text's sentences in common. Both settings are under `[workflow]`. The earliest listing stays and its page links to the later ones under **Also listed**; a job you marked as applied or excluded is never hidden. `venv/bin/python -m workflow.duplicates --days 7` lists the repeats among recent captures, and `--apply` merges them.
+
+### Migration tests
+
+`tests/test_migrations_database.py` starts a temporary PostgreSQL cluster with `initdb`, applies `storage/sql/schema.sql` and every migration, and inserts jobs through the triggers. It never contacts the configured database and is skipped when `initdb` is not installed.
 
 ### Live Captured jobs layout
 

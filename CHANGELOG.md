@@ -4,6 +4,16 @@ Generated from `core/releases.py`; edit that file and run `python -m core.releas
 
 ## 2.x: Community sources
 
+### 2.10 (2026-12-14): Outcomes, alerts and sharper screening
+
+- Applications is a new page: each job applied to records a recruiter call, interview, offer or rejection, and the page shows reply rates by match score, source and company.
+- Captured jobs shows what the recent runs left wrong, such as a source that keeps failing or has gone quiet, and a finished run sends a desktop notification for each new problem. A search tab left on a browser error page is reloaded before collection.
+- A posting that asks for a clearance the applicant must already hold is treated as requiring clearance. A posting with little text is marked Limited detail and its displayed score is lowered.
+- A posting that repeats an earlier listing of another job, on another board or another day, is kept as that listing's duplicate, and the earlier listing's page links to it.
+- Title filters suggests phrases whose titles were scored several times without one reaching the library, each with a button that adds the filter.
+- When the configured assistant fails or reaches its usage limit, the request goes to the fallback assistant named in config/workflow.toml.
+- The tests apply the schema and every migration to a throwaway PostgreSQL cluster.
+
 ### 2.9 (2026-12-14): Regular and full collection
 
 - A regular collection reads LinkedIn, SEEK, Indeed and the company career pages. A full collection also reads the Chinese community boards and LinkedIn hiring posts.
