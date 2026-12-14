@@ -75,6 +75,28 @@ class PostRecordTests(unittest.TestCase):
         self.assertIsNone(posts.find_link("Find the post: https://example.org/elsewhere"))
         self.assertIsNone(posts.find_link(None))
 
+    def test_the_search_for_a_post_quotes_words_that_stand_together_in_it(self):
+        text = REPOST.format(link="gAAA")
+        # A hashtag, a hyphen, a slash, a link, a comma and a line break each end a run of words.
+        self.assertEqual(list(posts.phrases("#hiring Senior Engineer - Java/Python\nApply here: https://lnkd.in/x now, please")),
+                         [["Senior", "Engineer"], ["Apply", "here"], ["now"], ["please"]])
+        self.assertEqual(posts.find_address(text), posts.SEARCH + "?keywords=%22Australia+is+seeking+a+developer+to+design%22")
+        # With no run of five words the longest one is searched; a post without a plain word has no search.
+        self.assertEqual(posts.find_address("🚀 WE’RE HIRING | Senior QA Engineer (SSE)\n📍 Sydney"), posts.SEARCH + "?keywords=%22Senior+QA+Engineer%22")
+        self.assertIsNone(posts.find_address("🚀 | 📍"))
+
+    def test_a_stored_post_gets_the_current_search_its_own_links_and_its_author(self):
+        stored = (REPOST.format(link="gAAA") + " More at https://example.org/jobs/1. (http://plain.example/x)\n\nListing details\n"
+                  "Posted by: Newcastle jobs\nAuthor's page: https://www.linkedin.com/showcase/newcastle-jobs/\n"
+                  "Find the post: " + posts.SEARCH + "?keywords=%22%23hiring+Senior+Java+Developer+Apply+here%3A+Business%22\n"
+                  "How to apply: Follow the link in the post.")
+        self.assertEqual(posts.find_link(stored), posts.SEARCH + "?keywords=%22Australia+is+seeking+a+developer+to+design%22")
+        # Links in the listing details are not the post's own; a link that is not https is left out.
+        self.assertEqual(posts.post_links(stored), ["https://lnkd.in/gAAA", "https://example.org/jobs/1"])
+        self.assertEqual(posts.author_page(stored), "https://www.linkedin.com/showcase/newcastle-jobs/")
+        self.assertIsNone(posts.author_page("Author's page: https://example.org/someone"))
+        self.assertEqual(posts.post_links(None), [])
+
     def test_a_reposting_page_is_not_the_employer(self):
         self.assertIsNone(posts.employer("Sydney jobs, New South Wales", "https://www.linkedin.com/showcase/sydney-jobs/", None))
         self.assertIsNone(posts.employer("Tech Careers AU", "https://www.linkedin.com/company/tech-careers/", None))

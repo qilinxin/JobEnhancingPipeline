@@ -243,16 +243,69 @@ def listing(reader, options):
         yield from kept
 
 
+# A word LinkedIn's search reads as written: letters and digits, with an apostrophe or hyphen inside.
+PLAIN_WORD = re.compile(r"[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*")
+PHRASE_WORDS = (5, 8)
+DETAILS_HEADING = "\n\nListing details\n"
+
+
+def phrases(text):
+    """Runs of plain words that stand together in the post, in order.
+
+    A quoted search finds only words that follow each other in the post, so a run ends at a line break,
+    a link, a hashtag, an emoji, a symbol such as | or /, and after a word that carries punctuation.
+    """
+    for line in LINK.sub(" \x00 ", text or "").splitlines():
+        run = []
+        for token in line.split():
+            word = token.rstrip(",.;:!?")
+            if PLAIN_WORD.fullmatch(word):
+                run.append(word)
+            if run and (word != token or not PLAIN_WORD.fullmatch(word)):
+                yield run
+                run = []
+        if run:
+            yield run
+
+
 def find_address(text):
-    """A LinkedIn search that leads back to the post: its first words, quoted."""
-    words = [word for word in LINK.sub(" ", text).split() if re.search(r"\w", word)][:8]
-    return SEARCH + "?" + urlencode({"keywords": '"' + " ".join(words) + '"'}) if words else None
+    """A LinkedIn search that leads back to the post: words that stand together in it, quoted."""
+    shortest, longest = PHRASE_WORDS
+    runs = list(phrases(text))
+    words = next((run for run in runs if len(run) >= shortest), max(runs, key=len, default=None))
+    return SEARCH + "?" + urlencode({"keywords": '"' + " ".join(words[:longest]) + '"'}) if words else None
+
+
+def post_text(description):
+    """The post's own words, without the listing details stored after them."""
+    return (description or "").split(DETAILS_HEADING, 1)[0]
 
 
 def find_link(description):
-    """The search address stored with a post, for the Job Library's link to it."""
+    """The search address for a stored post, for the Job Library's link to it.
+
+    It is built from the post's words each time, so a post stored with an earlier, weaker search gets the current one.
+    """
     match = re.search(r"(?m)^Find the post: (\S+)$", description or "")
-    return match[1] if match and match[1].startswith(SEARCH) else None
+    if not match or not match[1].startswith(SEARCH):
+        return None
+    return find_address(post_text(description)) or match[1]
+
+
+def post_links(description, limit=3):
+    """The links written in the post itself, such as where to apply."""
+    links = []
+    for link in LINK.findall(post_text(description)):
+        link = link.rstrip(".,;:!?)]}\"'")
+        if link.startswith("https://") and link not in links:
+            links.append(link)
+    return links[:limit]
+
+
+def author_page(description):
+    """The LinkedIn page of whoever posted, where the post is listed among their recent ones."""
+    match = re.search(r"(?m)^Author's page: (https://www\.linkedin\.com/\S+)$", description or "")
+    return match[1] if match else None
 
 
 def record_from(candidate):

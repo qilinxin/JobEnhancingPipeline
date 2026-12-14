@@ -210,7 +210,7 @@ LinkedIn pauses an account's search ("unusual search traffic") after many search
 
 A post is captured when it has hiring wording, names an engineering role and mentions an Australian location. Job seekers' posts, digests of many roles and posts by the authors in `blocked_authors` are left out. [The rules](collector/linkedin_posts.py) use keywords and make no model call, so the title is the role the post names and the company is known only when the author's headline or company page gives it.
 
-A post in the search results carries no address of its own. It is stored under `urn:post:linkedin-posts:<digest of its text>`, so the same advertisement reposted by several pages is stored once, and its **Listing details** block names the author and holds a search for the post's first words. The Job Library shows that search as **Find the post on LinkedIn**.
+A post in the search results carries no address of its own. It is stored under `urn:post:linkedin-posts:<digest of its text>`, so the same advertisement reposted by several pages is stored once, and its **Listing details** block names the author and holds a search for the post. The search quotes a few words that stand together in the post, because a quoted search finds nothing when a link, a hashtag, an emoji or a line break lies between them. A post's page in the Job Library shows the links written in the post first, such as where to apply, then that search as **Find the post on LinkedIn**, then the **Author's page**, which lists the author's recent posts. The search is rebuilt from the stored words each time, so earlier captures get the current one.
 
 ```sh
 venv/bin/python -m collector.community --source careers --preview

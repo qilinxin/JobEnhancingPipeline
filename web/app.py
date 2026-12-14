@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, quote, urlencode, urlsplit
 from psycopg import Error
 from psycopg.rows import dict_row
 
-from collector.linkedin_posts import find_link
+from collector.linkedin_posts import author_page, find_link, post_links
 from documents.files import DOCUMENT_TYPES, document_file
 from web import applications, auth, releases, runs, sources, visits
 from web.sample_jobs import SAMPLES, sample_job, sample_rows
@@ -343,8 +343,13 @@ def job_detail(conn, capture_id):
             f'<a href="{html(row["canonical_url"])}" '
             f'target="_blank" rel="noopener">View on {html(row["source"])}</a>'
         )
-    elif address := find_link(row["description"]):  # A LinkedIn post is found again by searching its first words.
-        link = f'<a href="{html(address)}" target="_blank" rel="noopener">Find the post on LinkedIn</a>'
+    elif address := find_link(row["description"]):
+        # A LinkedIn post has no address of its own here: the links written in it come first, then two ways back to it.
+        targets = [(url, f"Link in the post ({html(urlsplit(url).hostname)})") for url in post_links(row["description"])]
+        targets.append((address, "Find the post on LinkedIn"))
+        if author := author_page(row["description"]):
+            targets.append((author, "Author's page"))
+        link = "".join(f'<a href="{html(url)}" target="_blank" rel="noopener noreferrer">{label}</a>' for url, label in targets)
     company, _, _ = posting_fields(row)
     delivery_review = "<p>Company research pending.</p>"
     if row["delivery_reviewed_at"]:
