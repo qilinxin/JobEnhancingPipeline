@@ -85,10 +85,11 @@ def render_shell(title, body, *, active='jobs', history='', script=False, guest=
     items = []
     for key, url, label, symbol in (
         ('jobs', '/', 'Captured jobs', 'briefcase'),
+        ('applications', '/applications', 'Applications', 'list'),
         ('filters', '/blacklist', 'Filters', 'sliders'),
         ('admin', ADMIN_PAGES[0][1], 'Admin', 'shield'),
     ):
-        if guest and key == 'admin':
+        if guest and key in {'admin', 'applications'}:
             continue
         classes = 'navitem active' if key == active else 'navitem'
         content = f'{icon(symbol)}<span>{label}</span>'

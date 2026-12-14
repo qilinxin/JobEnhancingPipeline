@@ -424,3 +424,7 @@ progress.scoreline{appearance:none;display:block;width:100%;height:3px;border:0;
 .sourcegroups.ranges{padding:3px;border-radius:7px;align-self:center;width:auto}
 .sourcegroups.ranges a{height:26px;padding:0 10px;font-size:12px;border-radius:5px;flex:0 0 auto}
 .day.inrange{background:#f6f8f6;color:#55665c}
+
+.outcome-form{display:inline-flex;align-items:center;gap:8px;margin:0}
+.outcome-form select{font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:inherit}
+.outcome-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;margin:10px 0 4px;color:#5d6a61;font-size:14px}

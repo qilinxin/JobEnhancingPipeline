@@ -16,7 +16,7 @@ from psycopg.rows import dict_row
 
 from collector.linkedin_posts import find_link
 from documents.files import DOCUMENT_TYPES, document_file
-from web import auth, releases, runs, sources, visits
+from web import applications, auth, releases, runs, sources, visits
 from web.sample_jobs import SAMPLES, sample_job, sample_rows
 from web.library_view import render_shell, render_library, source_group, day_range, admin_tabs, page_tabs, CSS as LIBRARY_CSS, SCRIPT as LIBRARY_SCRIPT
 from storage.blacklist import set_blacklisted
@@ -139,7 +139,7 @@ def application_filename(row, kind, suffix, *, include_role=False):
 
 def layout(title, body, *, history="", active=None):
     active = active or {"Company filters": "companies", "Title filters": "titles", "Visitors": "visitors",
-                        "Pipeline runs": "runs", "Sources": "sources"}.get(title, "jobs")
+                        "Pipeline runs": "runs", "Sources": "sources", "Applications": "applications"}.get(title, "jobs")
     if active in {"companies", "titles"}:
         body = filter_tabs(active) + body
         title = "Filters"
@@ -316,7 +316,7 @@ def detail_capture_history(conn, selected_day=None):
 def job_detail(conn, capture_id):
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
-            f"""SELECT c.*, {DISPLAY_SCORE} AS display_score, j.linkedin_job_id, j.canonical_url, j.source, j.applied_at, j.excluded_at
+            f"""SELECT c.*, {DISPLAY_SCORE} AS display_score, j.linkedin_job_id, j.canonical_url, j.source, j.applied_at, j.excluded_at, j.outcome
                FROM public.linkedin_job_captures AS c
                JOIN public.linkedin_jobs AS j ON j.id = c.job_id
                WHERE c.id = %s AND NOT c.company_blacklisted""",
@@ -382,6 +382,11 @@ def job_detail(conn, capture_id):
             )
         else:
             downloads.append(f'<span class="document-pending">{label} not generated yet</span>')
+    outcome = ""
+    if row["applied_at"]:  # What came of the application is recorded where it was marked.
+        applied_on = row["applied_at"].astimezone(SYDNEY).strftime("%d %B %Y").lstrip("0")
+        outcome = (f'<div class="outcome-row"><span>Applied on {applied_on}</span>'
+                   f'{applications.outcome_form(capture_id, row["outcome"], back=f"/captures/{capture_id}")}</div>')
     return layout(row["title"], f"""
 <div class="detail">
 <a class="back" href="/?date={row['captured_at'].astimezone(SYDNEY).date().isoformat()}">‹ Back to captured jobs</a>
@@ -389,6 +394,7 @@ def job_detail(conn, capture_id):
 <dl>{metadata}</dl>
 <nav class="detail-links" aria-label="Job and application links">{link}{"".join(downloads)}</nav>
 {status_buttons(row)}
+{outcome}
 <section class="description"><h2>Match details</h2><p>Match score <strong>{score}</strong>{score_note}</p>
   {clearance_note}{details}{ledger}</section>
 <section class="description"><h2>Job description</h2><div class="prewrap">{html(description)}</div></section>
@@ -581,6 +587,9 @@ class JobsHandler(BaseHTTPRequestHandler):
             elif target.path == "/sources":
                 with connect() as conn:
                     body = layout("Sources", sources.page(conn), history=detail_capture_history(conn))
+            elif target.path == "/applications":
+                with connect() as conn:
+                    body = layout("Applications", applications.page(conn), history=detail_capture_history(conn))
             elif run:
                 with connect() as conn:
                     body = runs.detail_page(conn, int(run[1]))
@@ -646,7 +655,7 @@ class JobsHandler(BaseHTTPRequestHandler):
             self.respond(HTTPStatus.OK, body.replace("<!-- session-controls -->", controls))
 
     def do_POST(self):
-        if self.path not in {"/blacklist", "/title-blacklist", "/applied", "/excluded", "/login", "/guest", "/logout"}:
+        if self.path not in {"/blacklist", "/title-blacklist", "/applied", "/excluded", "/outcome", "/login", "/guest", "/logout"}:
             self.respond(HTTPStatus.NOT_FOUND, layout("Page not found", "<h1>Page not found</h1>"))
             return
         port = self.server.server_port
@@ -711,14 +720,26 @@ class JobsHandler(BaseHTTPRequestHandler):
                         raise ValueError("Invalid filter action.")
                     set_title_keyword(conn, form.get("keyword", [""])[0], remove=action == "remove")
                     redirect = "/title-blacklist"
+                elif self.path == "/outcome":
+                    capture_id = form.get("capture_id", [""])[0]
+                    if action != "set" or not re.fullmatch(r"[0-9]{1,18}", capture_id):
+                        raise ValueError("Invalid application outcome.")
+                    if not applications.set_outcome(conn, int(capture_id), form.get("outcome", [""])[0]):
+                        self.respond(HTTPStatus.NOT_FOUND, layout("Application not found", "<h1>Application not found</h1>"))
+                        return
+                    back = form.get("back", [""])[0]
+                    redirect = back if back == f"/captures/{int(capture_id)}" else "/applications"
                 else:
                     capture_id = form.get("capture_id", [""])[0]
                     if action not in {"mark", "unmark"} or not re.fullmatch(r"[0-9]{1,18}", capture_id):
                         raise ValueError("Invalid application action.")
                     status_column = "excluded_at" if self.path == "/excluded" else "applied_at"
+                    # Undoing an application also forgets what came of it.
+                    clear_outcome = ", outcome = NULL, outcome_at = NULL" if (status_column, action) == ("applied_at", "unmark") else ""
                     capture = conn.execute(
                         f"""UPDATE public.linkedin_jobs AS j
                            SET {status_column} = CASE WHEN %s THEN COALESCE(j.{status_column}, now()) ELSE NULL END
+                               {clear_outcome}
                            FROM public.linkedin_job_captures AS c
                            WHERE c.id = %s AND c.job_id = j.id AND NOT c.company_blacklisted
                            RETURNING c.captured_at""",
