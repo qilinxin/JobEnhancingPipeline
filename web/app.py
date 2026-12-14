@@ -25,7 +25,7 @@ from storage.postgres import connect
 from storage.run_health import current_problems
 from storage.title_blacklist import TITLE_ALLOWED, set_title_keyword
 from scoring.requirements import CATEGORY_LABELS, LEVELS
-from storage.visibility import CLIENT_DELIVERY_PENALTY, DISPLAY_SCORE, SYDNEY, VISIBLE_CAPTURES
+from storage.visibility import DISPLAY_SCORE, SYDNEY, VISIBLE_CAPTURES, is_thin, score_adjustments
 
 STYLESHEET = LIBRARY_CSS
 CAPTURE_PATH = re.compile(r"/captures/([0-9]{1,18})(?:/download/(resume|cover-letter))?")
@@ -362,7 +362,8 @@ def job_detail(conn, capture_id):
     score = match_score(row["display_score"]) or "Not scored yet"
     score_note = ""
     if row["display_score"] != row["match_score"]:
-        score_note = f' <span>(Base score {match_score(row["match_score"])}, outsourcing adjustment −{CLIENT_DELIVERY_PENALTY})</span>'
+        taken = "".join(f", {reason} −{points}" for reason, points in score_adjustments(row))
+        score_note = f' <span>(Base score {match_score(row["match_score"])}{taken})</span>'
     details = format_match_details(row["match_details"])
     ledger = format_requirement_ledger(row.get("match_breakdown"))
     if ledger:
@@ -371,8 +372,11 @@ def job_detail(conn, capture_id):
         clearance_note = "<p>Security clearance is required by this posting.</p>"
     else:
         clearance_note = ""
+        if is_thin(row["description"]):
+            clearance_note = ("<p>This posting gives little detail, so the score rests on few requirements. "
+                              "Read the posting before relying on the score.</p>")
         if row["citizenship_pr_required"]:
-            clearance_note = "<p>This posting requires Australian citizenship, permanent residency or permanent work rights. It is scored like any other posting.</p>"
+            clearance_note += "<p>This posting requires Australian citizenship, permanent residency or permanent work rights. It is scored like any other posting.</p>"
         details = details or "<p>No match details available yet.</p>"
     downloads = []
     for kind, label in DOCUMENTS.items():

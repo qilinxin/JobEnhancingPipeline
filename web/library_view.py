@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 from core.releases import VERSION
 from documents.files import document_file
 from storage.metadata import level_label, pay_label, posting_fields
-from storage.visibility import SYDNEY
+from storage.visibility import SYDNEY, is_thin
 
 CSS = Path(__file__).with_name('library.css').read_text()
 SCRIPT = Path(__file__).with_name('library.js').read_text()
@@ -181,6 +181,8 @@ def render_library(rows, dates, day, *, show_applied=False, show_excluded=False,
         facts = ''.join(f'<span class="fact">{safe(fact)}</span>' for fact in (level_label(row), pay_label(row)) if fact)
         if row.get('citizenship_pr_required'):
             facts += '<span class="fact flag">Citizenship or PR required</span>'
+        if is_thin(row.get('description')):
+            facts += '<span class="fact flag" title="A short posting: the score rests on few requirements">Limited detail</span>'
         forms = []
         for status in ('applied', 'excluded'):
             if read_only:

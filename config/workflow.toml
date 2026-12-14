@@ -8,6 +8,9 @@ full_sources = ["yeeyi", "freeoz", "oursteps", "sydneytoday", "linkedinposts"]
 # Scheduled runs that are full collections, as "<weekday> <time>" in Sydney time.
 # Every other scheduled run is a regular collection.
 full_runs = ["wed 13:30", "fri 13:30"]
+# After a run, show a desktop notification (macOS) for each problem that is new since the
+# run before: a failed source, a source that went quiet, a stage that did not finish.
+notify_problems = true
 min_document_score = 75
 cdp_url = "http://127.0.0.1:9222"
 
@@ -30,6 +33,11 @@ claude_model = ""
 [scoring]
 client_delivery_penalty = 10
 visible_min_score = 60
+# A posting whose text is shorter than this says too little to be scored with confidence:
+# it is marked "Limited detail" and its displayed score is lowered by the penalty. The length
+# is counted in UTF-8 bytes, so a Chinese character counts as three letters.
+thin_posting_length = 1000
+thin_posting_penalty = 8
 
 [scoring.java_factors]
 core = 1.0

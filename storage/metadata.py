@@ -18,16 +18,18 @@ NON_CITY_LOCATIONS = {
 CLEARANCE_TERM = (
     r"(?:\b(?:government |defence )?security clearance\b|"
     r"\b(?:nv[\s-]*[12]|negative vetting(?:\s+level)?\s*(?:one|two|[12])|"
-    r"positive vetting)\b|\b(?:baseline|pv) clearance\b)"
+    r"positive vetting|tspv)\b|\b(?:baseline|pv|agsva) (?:security )?clearance\b)"
 )
 CLEARANCE_OPTIONAL = re.compile(
     r"\b(?:not (?:strictly )?(?:required|mandatory|needed|necessary)|no (?:active |current )?"
     r"(?:government |defence )?security clearance|optional|preferred|desirable|"
-    r"nice to have|advantageous|a plus|an advantage)\b", re.I,
+    r"nice to have|advantageous|a plus|an advantage|beneficial|highly regarded|well regarded|a bonus|ideally)\b", re.I,
 )
 CLEARANCE_REQUIRED = re.compile(
     rf"(?:\b(?:must|requires?|required to|need to|eligible to|ability to)\b.{{0,115}}{CLEARANCE_TERM}|"
     rf"{CLEARANCE_TERM}.{{0,65}}\b(?:required|mandatory|essential|a must|is must|ability to obtain)\b|"
+    # "with a current Security Clearance (NV1 or NV2)", "hold an active NV1 clearance"
+    rf"\b(?:active|current|existing|valid|hold(?:s|ing)?|holder of)\b.{{0,30}}{CLEARANCE_TERM}|"
     r"^\W*(?:active|current|valid)\s+(?:(?:government|defence)\s+)?security clearance\W*$|"
     r"^\W*(?:(?:government |defence )?security clearance\s*:\s*)?"
     r"(?:(?:active|current|valid)\s+)?"
