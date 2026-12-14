@@ -22,10 +22,11 @@ from web.library_view import render_shell, render_library, source_group, day_ran
 from storage.blacklist import set_blacklisted
 from storage.metadata import level_label, pay_label, posting_fields
 from storage.postgres import connect
+from storage import title_suggestions
 from storage.run_health import current_problems
 from storage.title_blacklist import TITLE_ALLOWED, set_title_keyword
 from scoring.requirements import CATEGORY_LABELS, LEVELS
-from storage.visibility import DISPLAY_SCORE, SYDNEY, VISIBLE_CAPTURES, is_thin, score_adjustments
+from storage.visibility import DISPLAY_SCORE, SYDNEY, VISIBLE_CAPTURES, VISIBLE_MIN_SCORE, is_thin, score_adjustments
 
 STYLESHEET = LIBRARY_CSS
 CAPTURE_PATH = re.compile(r"/captures/([0-9]{1,18})(?:/download/(resume|cover-letter))?")
@@ -197,6 +198,21 @@ def title_blacklist(conn, *, guest=False):
 </form></li>"""
         for (keyword,) in rows
     )
+    suggested = "".join(
+        f"""<tr><td><strong>{html(item["keyword"])}</strong></td><td class="number">{item["jobs"]}</td>
+<td class="number">{item["average"]:.0f}</td><td class="number">{item["best"]:.0f}</td>
+<td>{html("; ".join(item["examples"]))}</td>
+<td><form action="/title-blacklist" method="post"><input type="hidden" name="keyword" value="{html(item["keyword"])}">
+<button class="applied-button" name="action" value="add">Add filter</button></form></td></tr>"""
+        for item in title_suggestions.current(conn)
+    )
+    suggestions = f"""
+<h2 class="section-title">Suggested filters</h2>
+<p class="subtitle">Titles with these words were reviewed and scored at least {title_suggestions.MIN_JOBS} times. None scored above
+{VISIBLE_MIN_SCORE - title_suggestions.MARGIN} and none was applied to. A filter skips such titles at collection, before they cost a review.</p>
+<div class="run-scroll"><table class="visit-table"><thead><tr><th>Keyword</th><th class="number">Postings scored</th>
+<th class="number">Average score</th><th class="number">Best score</th><th>Examples</th><th></th></tr></thead><tbody>{suggested}</tbody></table></div>
+""" if suggested else ""
     return layout("Title filters", f"""
 <div class="overline">Workspace preferences</div><h1>Title filters</h1>
 <p>Matching job titles are skipped during collection and hidden from the Job Library.</p>
@@ -205,6 +221,7 @@ def title_blacklist(conn, *, guest=False):
   <button name="action" value="add">Add keyword</button>
 </form>
 {f'<ul class="blacklist-companies">{items}</ul>' if items else '<p>No title filters have been added.</p>'}
+{suggestions}
 """, history=detail_capture_history(conn))
 
 
