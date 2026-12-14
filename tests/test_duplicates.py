@@ -29,10 +29,15 @@ class RepeatedPostingTests(unittest.TestCase):
         self.assertEqual(pair_up([listing(9, 3, title="Lead Java Engineer")], earlier), [])
         self.assertEqual(pair_up([listing(9, 3, city="Melbourne")], earlier), [])
         self.assertEqual(pair_up([listing(9, 3, text="\n".join(f"Another duty {n}." for n in range(20)))], earlier), [])
-        self.assertEqual(pair_up([listing(9, 3, day=31)], earlier), [])
-        self.assertEqual(ids(pair_up([listing(9, 3, day=30)], earlier)), [(9, 1)])
+        self.assertEqual(pair_up([listing(9, 3, day=8)], earlier, window_days=7), [])
+        self.assertEqual(ids(pair_up([listing(9, 3, day=7)], earlier, window_days=7)), [(9, 1)])
         # A listing without a city can still repeat one that names it.
         self.assertTrue(same_role(listing(9, 3, city=None), earlier[0]))
+
+    def test_a_role_listed_again_after_the_window_is_a_new_posting(self):
+        # Nine days on the role was advertised again: that listing stays, and a later one repeats it.
+        pairs = pair_up([listing(8, 3, day=9), listing(9, 4, day=12)], [listing(1, 1)], window_days=7)
+        self.assertEqual(ids(pairs), [(9, 8)])
 
     def test_the_same_job_seen_again_and_a_marked_job_are_left_alone(self):
         earlier = [listing(1, 1)]

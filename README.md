@@ -136,7 +136,7 @@ To retry pending reviews for a finished run without collecting the jobs again, u
 venv/bin/python -m scoring.delivery_review --run-id 1
 ```
 
-The list shows new and explicitly reposted jobs for the selected run. It uses the LinkedIn job ID and identical posting text with matching job metadata to identify repeats. The Key technologies column shows up to five terms found in the job description.
+The list shows new and explicitly reposted jobs for the selected run. It uses the LinkedIn job ID and identical posting text with matching job metadata to identify repeats. The same listing seen again is always a repeat. A listing with identical text under another address is a repeat only when the earlier posting was captured in the last `duplicate_window_days` days; after that the role counts as advertised again and is shown as a new posting. The Key technologies column shows up to five terms found in the job description.
 
 Open **Admin**, then **Company filters**, to add or remove a company. Captures from blocked companies are hidden and receive a match score of 0. Removing a company restores its earlier scores. Block a company when you know that its roles are unsuitable, for example when all of its roles require security clearance.
 
@@ -331,7 +331,7 @@ Apply `storage/sql/add_display_deduplication.sql` after the schema and other mig
 
 Verify with `venv/bin/python -m unittest discover -s tests -p test_display_deduplication.py -v`.
 
-After each collection the pipeline also merges a posting that repeats an earlier listing of another job from the last `duplicate_window_days` days: the same title, no conflicting city, and at least `duplicate_text_share` of the shorter text's sentences in common. Both settings are under `[workflow]`. The earliest listing that the library shows, or that you marked, stays and its page links to the later ones under **Also listed**. A posting is never merged into a hidden listing, and a job you marked as applied or excluded is never hidden. `venv/bin/python -m workflow.duplicates --days 7` lists the repeats among recent captures, and `--apply` merges them.
+After each collection the pipeline also merges a posting that repeats an earlier listing of another job from the last `duplicate_window_days` days: the same title, no conflicting city, and at least `duplicate_text_share` of the shorter text's sentences in common. Both settings are under `[workflow]`. The window is 7 days and is the same one that applies to listings with identical text: a role listed again later than that is a new posting, which is reviewed, scored and given documents like any other, also when you applied to the earlier listing. The earliest listing that the library shows, or that you marked, stays and its page links to the later ones under **Also listed**. A posting is never merged into a hidden listing, and a job you marked as applied or excluded is never hidden. `venv/bin/python -m workflow.duplicates --days 7` lists the repeats among recent captures, and `--apply` merges them.
 
 ### Migration tests
 

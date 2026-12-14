@@ -1,11 +1,12 @@
 """Hide a posting that repeats an earlier one from another listing.
 
 The same role often reaches the library several times: on LinkedIn and SEEK, on the
-company's own page, reposted by an aggregator, or advertised again a week later under a
-new address. The database already merges listings whose text is identical on one day.
-This pass also merges the ones that are reworded or arrive on another day: the same
-title, no conflicting city, and nearly the same text within the window. The earliest
-listing stays; the later one is kept as its duplicate and is not reviewed or scored.
+company's own page, reposted by an aggregator, or listed again a few days later under a
+new address. Saving a capture already sets aside a listing whose text is identical. This
+pass also merges the ones that are reworded: the same title, no conflicting city, and
+nearly the same text. The earliest listing stays; the later one is kept as its duplicate
+and is not reviewed or scored. Both rules look back `duplicate_window_days` days. A role
+that is listed again after that was advertised again, so it is a new posting.
 A listing is merged only into one that the library shows or that the applicant has
 marked, so a role never disappears behind a listing that is itself hidden.
 
@@ -22,10 +23,10 @@ from psycopg.rows import dict_row
 from core.settings import SETTINGS
 from scoring.match_review import overlap
 from scoring.requirements import normalized
+from storage.posting import REPEAT_WINDOW_DAYS as WINDOW_DAYS
 from storage.postgres import connect
 from storage.visibility import VISIBLE_CAPTURES
 
-WINDOW_DAYS = int(SETTINGS["workflow"].get("duplicate_window_days", 30))
 # Share of the shorter listing's sentences that the other one also has.
 SAME_ROLE = float(SETTINGS["workflow"].get("duplicate_text_share", 0.8))
 COLUMNS = f"""c.id, c.job_id, c.title, c.company, c.city, c.description, c.captured_at, j.source,

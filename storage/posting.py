@@ -9,7 +9,12 @@ from datetime import datetime, timedelta, timezone
 
 from psycopg.rows import dict_row
 
+from core.settings import SETTINGS
 from .metadata import posting_fields
+
+# A listing under another address repeats an earlier posting only while that posting is this
+# recent. After that the role counts as advertised again, and its listing is a new posting.
+REPEAT_WINDOW_DAYS = int(SETTINGS["workflow"].get("duplicate_window_days", 7))
 
 REPOST = re.compile(r"\bre[- ]?posted\b|\u91cd\u65b0\u53d1\u5e03|\u91cd\u65b0\u767c\u5e03", re.I)
 TECHNOLOGIES = (
@@ -144,6 +149,11 @@ def posting_window(posted_at, label, captured_at):
 
 
 def classify_capture(repost, window, previous):
+    """New, a repost or a duplicate, given the publication windows of the captures it can repeat.
+
+    Those are every earlier capture of the same job, and the postings with the same text under
+    another address from the last REPEAT_WINDOW_DAYS days.
+    """
     if not previous:
         return "repost" if repost else "new"
     if repost and window and all(prior and window[0] > prior[1] for prior in previous):
@@ -166,14 +176,16 @@ def backfill(conn, *, fingerprints_only=False):
             job, run = capture["job_id"], capture["run_id"]
             repeated_in_run = fingerprint and (run, fingerprint) in seen_in_run
             window = posting_window(capture["posted_at"], capture["posted_label"], capture["captured_at"])
-            previous = seen_jobs[job] + (seen_postings[fingerprint] if fingerprint else [])
+            recent = capture["captured_at"] - timedelta(days=REPEAT_WINDOW_DAYS)
+            previous = seen_jobs[job] + [prior for at, prior in seen_postings[fingerprint] if at >= recent]
             kind = "duplicate" if repeated_in_run else classify_capture(repost, window, previous)
             cur.execute("""UPDATE public.linkedin_job_captures SET capture_kind = %s,
                            posting_fingerprint = %s, key_technologies = %s WHERE id = %s""",
                         (kind, fingerprint, technologies, capture["id"]))
             seen_jobs[job].append(window)
             if fingerprint:
-                seen_postings[fingerprint].append(window)
+                if kind != "duplicate":
+                    seen_postings[fingerprint].append((capture["captured_at"], window))
                 seen_in_run.add((run, fingerprint))
 
 

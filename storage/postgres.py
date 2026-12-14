@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import psycopg
@@ -13,7 +13,7 @@ from psycopg.rows import dict_row
 
 from .blacklist import company_key, lock_company
 from .metadata import classify_hiring_model, derive_metadata, posting_fields
-from .posting import classify_capture, posting_features, posting_window
+from .posting import REPEAT_WINDOW_DAYS, classify_capture, posting_features, posting_window
 
 
 def environment_password(name="PGPASSWORD"):
@@ -227,11 +227,14 @@ def save_capture(conn, run_id, capture):
             (run_id, db_job_id, run_id, db_job_id, fingerprint),
         )
         current_kind, same_run = cur.fetchone()
+        # The same listing seen again is never a new posting. The same text under another address
+        # repeats a posting only while that posting is recent: later the role was advertised again.
         cur.execute(
             """SELECT posted_at, posted_label, captured_at FROM public.linkedin_job_captures
                WHERE run_id <> %s AND captured_at <= %s
-                 AND (job_id = %s OR posting_fingerprint = %s)""",
-            (run_id, captured_at, db_job_id, fingerprint),
+                 AND (job_id = %s OR (posting_fingerprint = %s AND capture_kind <> 'duplicate'
+                                      AND captured_at >= %s))""",
+            (run_id, captured_at, db_job_id, fingerprint, captured_at - timedelta(days=REPEAT_WINDOW_DAYS)),
         )
         previous = [posting_window(*row) for row in cur.fetchall()]
         window = posting_window(capture.get("posted_at"), capture.get("posted_label"), captured_at)

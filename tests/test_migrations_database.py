@@ -18,7 +18,8 @@ from pathlib import Path
 
 import psycopg
 
-from storage import application_events, migrate
+from storage import application_events, migrate, posting
+from storage.postgres import save_capture
 from web import applications
 
 SEARCH_PATH = os.pathsep.join(("/opt/homebrew/bin", "/usr/local/bin", "/usr/lib/postgresql/17/bin"))
@@ -262,6 +263,45 @@ class ApplicationEventTests(DatabaseTestCase):
         latest = application_events.recent(connection)
         self.assertEqual([(row[0], row[1], row[3]) for row in latest],
                          [(capture_id, "Java Developer", "rejected"), (capture_id, "Java Developer", "interview")])
+
+
+class RepeatedListingTests(DatabaseTestCase):
+    """Saving a capture: the same text under another address repeats a posting only while it is recent."""
+
+    START = datetime(2026, 12, 1, 9, tzinfo=timezone.utc)
+    TEXT = "\n".join(f"Requirement {number}: build and run Java services for payments." for number in range(12))
+    KINDS = "SELECT array_agg(capture_kind ORDER BY captured_at) FROM public.linkedin_job_captures"
+
+    def setUp(self):
+        super().setUp()
+        self.search_id = self.value(
+            "INSERT INTO public.linkedin_searches (name, search_url) VALUES ('test', 'https://www.seek.com.au/') RETURNING id")
+
+    def kind(self, listing, day):
+        """Save this listing in a run of its own on the given day and return what the capture was classified as."""
+        run_id = self.value(
+            "INSERT INTO public.linkedin_collection_runs (search_id, search_url_used) VALUES (%s, 'https://www.seek.com.au/') RETURNING id",
+            self.search_id)
+        save_capture(connection, run_id, {
+            "canonical_url": f"https://www.seek.com.au/job/8124000{listing}", "title": "Senior Java Engineer",
+            "company": "Acme", "location": "Sydney NSW", "description": self.TEXT,
+            "captured_at": (self.START + timedelta(days=day)).isoformat()})
+        return self.value("SELECT capture_kind FROM public.linkedin_job_captures WHERE run_id = %s", run_id)
+
+    def test_another_address_repeats_a_posting_for_the_window_and_is_a_new_posting_after_it(self):
+        window = posting.REPEAT_WINDOW_DAYS
+        self.assertEqual(self.kind(1, 0), "new")
+        self.assertEqual(self.kind(2, window), "duplicate")
+        # The same listing seen again is a repeat however long it stays open.
+        self.assertEqual(self.kind(1, window + 1), "duplicate")
+        # The role was advertised again: the repeats in between do not keep the first posting recent.
+        self.assertEqual(self.kind(3, window + 2), "new")
+        self.assertEqual(self.kind(4, window + 3), "duplicate")
+        # Classifying the stored captures again gives the same result as saving them.
+        stored = self.value(self.KINDS)
+        posting.backfill(connection)
+        self.assertEqual(self.value(self.KINDS), stored)
+        self.assertEqual(stored, ["new", "duplicate", "duplicate", "new", "duplicate"])
 
 
 if __name__ == "__main__":
