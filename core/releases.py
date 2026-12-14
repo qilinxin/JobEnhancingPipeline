@@ -11,6 +11,12 @@ SERIES = {
     "0": "Beta, before the AWS release",
 }
 RELEASES = (
+    {"version": "2.12", "date": "2026-12-14", "title": "Career sites of Macquarie and TikTok", "changes": (
+        "Company career pages can read a career site on Avature, which lists roles on pages with the newest first. Macquarie Group is the first: its list is read back to the oldest posting still wanted, and only a new engineering role in Australia has its page opened.",
+        "TikTok's own career site is read through its public search, one request for the roles in Sydney.",
+        "OKX joins the companies read from Greenhouse.",
+        "A posting from either site is stored under the Company careers source.",
+    )},
     {"version": "2.11", "date": "2026-12-14", "title": "Reply history, scored bullets and fitted pages", "changes": (
         "Every bullet of the master resume has a score: the weights of the skills it shows, what it says was done, and the skills the posting names. The weights are settings in config/workflow.toml, because skills do not count the same.",
         "A resume is fitted to its pages. The application measures the empty space at the foot of each rendered page, adds the highest-scoring unused bullets while a page has room, and removes the lowest-scoring ones when the resume runs past two pages.",
