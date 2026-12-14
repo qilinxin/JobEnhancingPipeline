@@ -41,7 +41,7 @@ The [changelog](CHANGELOG.md) lists each release. The Job Library shows the runn
 
 - Apply the database schema. See [optional host development setup](#optional-host-development-setup).
 - Add your private inputs to `local/resume/`: `resume_master.md`, `applicant_profile.md`, `resume_template.docx` and `cover_letter_style.docx`. Git ignores this directory.
-- Sign in to the Codex CLI, or to the Claude Code CLI when `config/workflow.toml` selects it. See [choosing the model assistant](docs/CODEX_WORKERS.md#model-provider).
+- Sign in to the Codex CLI, or to the Claude Code CLI when `config/workflow.toml` selects it. `fallback` under `[model]` names a second command-line assistant, `claude` by default, that takes a request when the configured one's command fails, and takes the rest of the run once the configured one reports a usage limit; sign in to it too, or set `fallback = ""` to turn it off. See [choosing the model assistant](docs/CODEX_WORKERS.md#model-provider).
 
 ## Project layout
 

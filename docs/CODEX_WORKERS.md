@@ -61,6 +61,7 @@ Company review, scoring, document planning and the page check each send one stru
 ```toml
 [model]
 provider = "claude"      # or "codex" or "session"
+fallback = "codex"       # the other assistant takes over when this one fails; "" turns it off
 claude_model = ""        # empty uses the CLI's default
 
 [model.tasks]
@@ -68,6 +69,8 @@ company_review = "codex" # optional choice for one task
 ```
 
 The tasks are `company_review`, `scoring`, `document_plan` and `document_check`. `JOB_MODEL_PROVIDER=claude ./start_job.sh` overrides every choice for one run. `./start_all.sh status` reports the assistants in use and whether each is signed in.
+
+When the chosen assistant's command fails, the request is sent once to the `fallback` assistant. A usage limit moves the rest of that run to the fallback; any other failure moves only the one request. If both fail, the run reports the first assistant's error. The fallback must be signed in as well, and it is never used for `session` or when `JOB_MODEL_PROVIDER` chooses the assistant.
 
 - Codex runs through `codex exec` with a read-only sandbox.
 - Claude runs through `claude -p` in an empty temporary folder with no tools, except web search for company review and file reading for the page images copied into that folder. It needs the Claude Code CLI on `PATH`, at `~/.local/bin/claude`, or named by `JOB_CLAUDE_EXECUTABLE`, and a one-time `claude auth login`.

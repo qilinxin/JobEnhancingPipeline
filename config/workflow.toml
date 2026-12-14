@@ -16,6 +16,10 @@ cdp_url = "http://127.0.0.1:9222"
 # or "session" to save each request for an assistant working in a chat session.
 # JOB_MODEL_PROVIDER overrides every choice here for one run.
 provider = "codex"
+# Second command-line assistant, used when the configured one's command fails; a usage limit
+# moves the rest of the run to it. Empty turns it off. Never used for "session" or when
+# JOB_MODEL_PROVIDER forces a provider for one run.
+fallback = "claude"
 # Claude model alias or full name. Empty uses the CLI's default.
 claude_model = ""
 
