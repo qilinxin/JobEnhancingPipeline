@@ -11,6 +11,10 @@ full_runs = ["wed 13:30", "fri 13:30"]
 # After a run, show a desktop notification (macOS) for each problem that is new since the
 # run before: a failed source, a source that went quiet, a stage that did not finish.
 notify_problems = true
+# A posting that repeats an earlier listing of another job is hidden as its duplicate: the same
+# title, no conflicting city, and this share of its sentences in common, within this many days.
+duplicate_window_days = 30
+duplicate_text_share = 0.8
 min_document_score = 75
 cdp_url = "http://127.0.0.1:9222"
 

@@ -20,6 +20,7 @@ from collector.job_boards import SELECTORS, source_for_url, check_board_access
 from scoring.delivery_review import review_run
 from scoring.match_review import score_run
 from storage import pipeline_runs, run_health
+from workflow import duplicates
 from storage.postgres import connect, search_url_without_selection, collection_run
 from storage.visibility import SYDNEY
 from core.settings import SETTINGS
@@ -249,6 +250,8 @@ def main():
                 else:
                     failed = run_stage(stages, "collection", lambda: collect_sources(
                         args.cdp, sources, run_ids, args.limit_per_source, outcomes))
+                    # A repeat of an earlier listing is set aside before it costs a review and a score.
+                    recorded(duplicates.merge_runs, conn, run_ids)
                     print("Reviewing companies.")
                     failed |= run_stage(stages, "company_review", lambda: any([bool(review_run(run_id)) for run_id in run_ids]))
                     print("Scoring resume matches.")

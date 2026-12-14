@@ -377,7 +377,7 @@ def job_detail(conn, capture_id):
                               "Read the posting before relying on the score.</p>")
         if row["citizenship_pr_required"]:
             clearance_note += "<p>This posting requires Australian citizenship, permanent residency or permanent work rights. It is scored like any other posting.</p>"
-        details = details or "<p>No match details available yet.</p>"
+        details = details or ("" if ledger else "<p>No match details available yet.</p>")
     downloads = []
     for kind, label in DOCUMENTS.items():
         path = document_file(capture_id, kind)
@@ -388,6 +388,17 @@ def job_detail(conn, capture_id):
             )
         else:
             downloads.append(f'<span class="document-pending">{label} not generated yet</span>')
+    listings = ""
+    if row["display_duplicate_of"]:
+        listings = (f'<p class="other-listings">This listing repeats '
+                    f'<a href="/captures/{int(row["display_duplicate_of"])}">an earlier listing of the same role</a>.</p>')
+    elif others := conn.execute(
+            """SELECT c.id, j.source, c.captured_at FROM public.linkedin_job_captures c
+               JOIN public.linkedin_jobs j ON j.id = c.job_id
+               WHERE c.display_duplicate_of = %s AND NOT c.company_blacklisted ORDER BY c.id""", (capture_id,)).fetchall():
+        listings = '<p class="other-listings">Also listed: ' + ", ".join(
+            f'<a href="/captures/{other_id}">{html(source)}, {captured.astimezone(SYDNEY).strftime("%d %b").lstrip("0")}</a>'
+            for other_id, source, captured in others) + ".</p>"
     outcome = ""
     if row["applied_at"]:  # What came of the application is recorded where it was marked.
         applied_on = row["applied_at"].astimezone(SYDNEY).strftime("%d %B %Y").lstrip("0")
@@ -399,6 +410,7 @@ def job_detail(conn, capture_id):
 <div class="overline">Opportunity overview</div><h1>{html(row['title'])}</h1>
 <dl>{metadata}</dl>
 <nav class="detail-links" aria-label="Job and application links">{link}{"".join(downloads)}</nav>
+{listings}
 {status_buttons(row)}
 {outcome}
 <section class="description"><h2>Match details</h2><p>Match score <strong>{score}</strong>{score_note}</p>
