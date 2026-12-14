@@ -28,7 +28,10 @@ def set_outcome(conn, capture_id, outcome):
 
 
 def load(conn):
-    """One row per job applied to, with its latest capture: newest application first."""
+    """One row per job applied to, with its latest scored capture: newest application first.
+
+    A job seen again after the application is not scored again, so the latest capture alone would lose the score.
+    """
     return conn.execute(
         f"""SELECT * FROM (
                 SELECT DISTINCT ON (j.id) c.id, c.title, c.company, j.source, j.applied_at, j.outcome, j.outcome_at,
@@ -36,7 +39,7 @@ def load(conn):
                 FROM public.linkedin_jobs AS j
                 JOIN public.linkedin_job_captures AS c ON c.job_id = j.id
                 WHERE j.applied_at IS NOT NULL
-                ORDER BY j.id, c.captured_at DESC
+                ORDER BY j.id, c.match_score IS NULL, c.captured_at DESC
             ) AS applications ORDER BY applied_at DESC"""
     ).fetchall()
 
